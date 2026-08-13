@@ -1,0 +1,62 @@
+{
+  "name": "@kostlens/track",
+  "version": "0.2.0",
+  "description": "Track every AI/LLM call - tokens, cost, latency, per-customer tags. Wrappers for OpenAI, Anthropic and Google (streaming included) that can never break your app.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kostlens/sdks.git",
+    "directory": "typescript"
+  },
+  "homepage": "https://kostlens.com",
+  "keywords": [
+    "llm",
+    "openai",
+    "anthropic",
+    "claude",
+    "gemini",
+    "ai-cost",
+    "cost-tracking",
+    "observability",
+    "tokens"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "yarn build"
+  },
+  "devDependencies": {
+    "@kostlens/shared": "workspace:*",
+    "@types/node": "^24.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.0.17"
+  },
+  "bugs": {
+    "url": "https://github.com/kostlens/sdks/issues"
+  }
+}

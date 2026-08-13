@@ -1,0 +1,198 @@
+# KostLens - production Caddyfile
+# Installed to /etc/caddy/Caddyfile by deploy/update.sh, which validates and
+# reloads on its own whenever this file changes. Do not edit /etc/caddy
+# directly: the next deploy overwrites it.
+
+# Who the visitor really is.
+#
+# All traffic arrives through Cloudflare, so the address Caddy sees is always
+# one of their servers (172.68.x, 172.69.x...). Without this list Caddy DROPS
+# the X-Forwarded-For that Cloudflare sends - the correct defense against
+# someone forging the header - and the app starts receiving Cloudflare's IP as
+# if it were the person's. Two real consequences:
+#
+#   1. "Active sessions" listed Cloudflare's IP on every row. The screen says
+#      "if one of these is not yours, end the others", and nobody can recognize
+#      172.68.19.152.
+#   2. The login brute-force limit (10 attempts/min per IP) started counting
+#      PER CLOUDFLARE SERVER. Everyone coming in through the same point of
+#      presence shares one bucket: an attacker spends the quota of whoever is
+#      next to them, and gets a fresh quota at every point of presence they use.
+#
+# With the ranges declared, Caddy walks the chain right to left skipping the
+# trusted hops and stops at the first one that is not. Since Cloudflare APPENDS
+# the real IP after whatever value the client sent, a forged X-Forwarded-For
+# ends up to the left of the true one and is ignored. And anyone hitting the
+# origin IP directly is not in a trusted range, so their header keeps being
+# discarded.
+#
+# List from https://www.cloudflare.com/ips-v4 and /ips-v6 (2026-07-28). It
+# changes rarely, but it does change: check it if session IPs ever start
+# looking like datacenter addresses again.
+{
+	servers {
+		trusted_proxies static \
+			173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 \
+			141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 \
+			197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 \
+			104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 \
+			2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 \
+			2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+	}
+}
+
+# API backend, with the visitor's IP already resolved.
+#
+# `{client_ip}` is the real address by now (the global block above taught Caddy
+# to recognize Cloudflare). Overwriting X-Forwarded-For with it leaves the
+# header with a SINGLE value: Better Auth refuses multi-hop chains for safety
+# and would return null, and the one that knows the topology is this file, not
+# the app.
+(api_backend) {
+	header Cache-Control "no-store"
+	reverse_proxy 127.0.0.1:8788 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+# TLS (Let's Encrypt) is automatic - the DNS records must point at the server
+# in "DNS only" mode (grey cloud) on Cloudflare.
+
+# Security headers for the three hosts. HSTS is only safe here because every
+# host is 100% HTTPS (Caddy already redirects :80 on its own).
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		# Caddy advertises its own version by default; that helps no one.
+		-Server
+	}
+}
+
+kostlens.com {
+	import security
+	encode gzip
+
+	# Landing = Astro. The only JS is the calculator's, which Astro bundles as a
+	# file on its own host ('self'); the <script type="...json"> blocks are data
+	# blocks (they do not execute, CSP does not apply). Nothing external.
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+	# Assets with a hash in the name (Astro emits everything under /_astro/*:
+	# JS, CSS and the Inter font). The content never changes without the name
+	# changing, so a 1-year immutable cache - it is the biggest Lighthouse win
+	# and Cloudflare in front respects this header. HTML stays out (it changes
+	# on every deploy).
+	@astro path /_astro/*
+	header @astro Cache-Control "public, max-age=31536000, immutable"
+
+	# Brand assets have a FIXED name (favicon/og/wordmark change now and then):
+	# they cannot be immutable, or Cloudflare would serve the old version
+	# forever. no-cache = CF revalidates against the origin and picks the swap
+	# up immediately (a cheap 304 when nothing changed).
+	@brand path /favicon.png /og.png /wordmark.png /wordmark-light.png /wordmark-email.png /apple-touch-icon.png
+	header @brand Cache-Control "no-cache"
+
+	root * /opt/kostlens/app/apps/landing/dist
+	file_server
+	# Astro pages generate directories with an index.html
+	try_files {path} {path}/
+
+	# The fallback here used to be `/index.html`, and that made ANY nonexistent
+	# address answer 200 with the home page: /page-that-does-not-exist,
+	# /missing.png, and the /og.svg that had just been removed, all "valid".
+	# To Google that is a soft 404 - it indexes the junk as a copy of the home
+	# page or flags the URL as an error in Search Console; to a social network
+	# crawler asking for an image, it is 350 kB of HTML with a success status.
+	#
+	# The landing is static (Astro), so the SPA fallback never made sense here.
+	# On app.kostlens.com it stays, and there it is right: the React Router
+	# routes only exist on the client.
+	#
+	# `status 404` is explicit on purpose: without it file_server writes the
+	# error page with a 200 and the problem comes back wearing another face.
+	handle_errors {
+		@404 expression {err.status_code} == 404
+		handle @404 {
+			rewrite * /404.html
+			file_server {
+				status 404
+			}
+		}
+	}
+}
+
+www.kostlens.com {
+	import security
+	redir https://kostlens.com{uri} permanent
+}
+
+app.kostlens.com {
+	import security
+	encode gzip
+
+	# The SPA is entirely same-origin: Vite bundle + fetch to its own host.
+	# 'unsafe-inline' stays only in style-src (React injects inline styles);
+	# script-src WITHOUT 'unsafe-inline' is what actually blocks XSS.
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+	# Vite bundle = hashed files under /assets/*: immutable. The index.html
+	# (which points at the bundles) stays out and revalidates on every deploy.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	# Fixed name, changes now and then: revalidate instead of caching forever.
+	@brand path /favicon.png /wordmark.png
+	header @brand Cache-Control "no-cache"
+
+	# Body ceiling at the edge. The API has its own (Hono, 1MB); this one drops
+	# the abuse before it occupies Node.
+	request_body {
+		max_size 2MB
+	}
+
+	# Everything server-side goes to @kostlens/api (:8788) - same origin, so the
+	# better-auth cookies keep working without CORS.
+	# no-store on everything server-side: with the Cloudflare proxy in front, a
+	# cached authenticated response would be served to ANOTHER user. This closes
+	# that door at the origin, independent of any cache rule in Cloudflare (belt
+	# and braces).
+	handle /api/* {
+		import api_backend
+	}
+	handle /v1/* {
+		import api_backend
+	}
+	handle /admin/* {
+		import api_backend
+	}
+	# Stripe webhook (apps/api registers POST /webhooks/stripe). Without this
+	# route the POST lands on the static SPA and returns 405: subscription paid
+	# and plan never applied.
+	handle /webhooks/* {
+		import api_backend
+	}
+
+	# The rest is the SPA (React Router handles the client routes)
+	handle {
+		root * /opt/kostlens/app/apps/web/dist
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+ingest.kostlens.com {
+	import security
+	encode gzip
+
+	# An event batch is the largest payload in the product; matches the limit of
+	# the service itself (apps/ingest, 2MB).
+	request_body {
+		max_size 2MB
+	}
+
+	reverse_proxy 127.0.0.1:8787 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}

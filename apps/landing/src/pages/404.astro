@@ -1,0 +1,39 @@
+---
+import Base from "../layouts/Base.astro";
+
+// Until 28 July 2026 this page did not exist, and Caddy had
+// `try_files {path} {path}/ /index.html`: ANY address that did not exist returned 200
+// with the home page. A wrong link, a removed asset or a mistyped path became a valid
+// page in Google's eyes, which indexes it as a copy of the home page or flags it as a
+// soft 404. The Caddyfile now lets file_server return a real 404, which lands here.
+//
+// noindex: an error page has no reason to be in the index.
+---
+
+<Base
+  title="Page not found · KostLens"
+  description="That page does not exist. Here is where to go instead."
+  noindex
+>
+  <div class="page-head">
+    <div class="wrap">
+      <p class="kicker">404</p>
+      <h1>That page does not exist.</h1>
+      <p>
+        The link is wrong, or the page moved. Nothing is broken on your side, and your data is
+        untouched.
+      </p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <div class="wrap">
+      <div class="note">
+        Try the <a href="/">home page</a>, the <a href="/docs/">documentation</a> if you were
+        setting KostLens up, the <a href="/tools/llm-cost-calculator/">cost calculator</a>, or
+        <a href="https://app.kostlens.com/login">your dashboard</a>. If a link on this site sent
+        you here, <a href="/contact/">tell us</a> and we will fix it.
+      </div>
+    </div>
+  </div>
+</Base>

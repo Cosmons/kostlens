@@ -1,0 +1,11 @@
+[Unit]
+Description=KostLens - daily Postgres backup (local + offsite via rclone)
+After=postgresql.service
+# Replaces the ERR trap that used to live inside backup.sh. OnFailure also
+# catches what the trap could not: an OOM-kill or a SIGKILL kills bash before
+# the trap runs, and that was exactly the failure that went unreported.
+OnFailure=kostlens-notify@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kostlens/app/deploy/backup.sh

@@ -1,0 +1,4 @@
+# Files that run on Linux must keep LF even on a Windows checkout
+# (setup.sh with CRLF fails with "/bin/bash^M: bad interpreter")
+*.sh text eol=lf
+deploy/** text eol=lf

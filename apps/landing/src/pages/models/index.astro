@@ -1,0 +1,88 @@
+---
+import Base from "../../layouts/Base.astro";
+import { loadCatalog } from "../../prices";
+import { modelPages, rate } from "../../models";
+
+/**
+ * The index every model page links back to, and the only thing that makes them
+ * crawlable: a page nothing links to is a page nothing finds.
+ *
+ * Grouped by provider rather than listed flat, because 787 rows in one column is
+ * a wall, and because "who sells this" is how somebody actually looks.
+ */
+const catalog = await loadCatalog();
+const pages = modelPages(catalog.models);
+
+const byProvider = new Map<string, { slug: string; name: string; input: number }[]>();
+for (const page of pages) {
+  // The cheapest provider owns the model in this index. The page itself lists
+  // all of them; here one line per model is the point.
+  const first = page.rows[0]!;
+  const list = byProvider.get(first.provider) ?? [];
+  list.push({ slug: page.slug, name: page.name, input: first.input });
+  byProvider.set(first.provider, list);
+}
+const groups = [...byProvider.entries()]
+  .map(([provider, models]) => ({
+    provider,
+    models: models.sort((a, b) => a.name.localeCompare(b.name)),
+  }))
+  .sort((a, b) => b.models.length - a.models.length || a.provider.localeCompare(b.provider));
+
+// Counts the three rates the sentence below NAMES, and nothing else. It used to
+// count the cache READ rate too, which the sentence does not mention and almost
+// every provider publishes, so the published figure was higher than the claim
+// it was supporting.
+const withDepth = pages.filter((p) => p.deepRates).length;
+---
+
+<Base
+  title="LLM model pricing, per million tokens · KostLens"
+  description={`Input, output, cached input and the cache WRITE rate for ${pages.length} models across ${groups.length} providers. Synced daily from the public price feeds.`}
+>
+  <main class="wrap prose">
+    <h1>Model pricing</h1>
+    <p class="sub">
+      {pages.length} models across {groups.length} providers, per million tokens, synced from
+      the public price feeds on {catalog.generatedAt}.
+    </p>
+    <p>
+      Every price table has input and output. {withDepth} of these also carry the rates that
+      decide the bill of anyone reusing context: the cost of WRITING to the prompt cache, the
+      dearer one-hour cache entry, the separate reasoning rate, and the long-context threshold
+      where a call reprices entirely. Those are the same numbers KostLens bills from.
+    </p>
+
+    {groups.map((group) => (
+      <>
+        <h2>{group.provider}</h2>
+        <ul class="model-list">
+          {group.models.map((m) => (
+            <li>
+              <a href={`/models/${m.slug}/`}>{m.name}</a>
+              <span class="sub"> from {rate(m.input)} / 1M input</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    ))}
+  </main>
+</Base>
+
+<style>
+  .model-list {
+    list-style: none;
+    padding: 0;
+    columns: 2;
+    column-gap: 32px;
+  }
+  .model-list li {
+    break-inside: avoid;
+    margin-bottom: 4px;
+  }
+  @media (max-width: 640px) {
+    .model-list {
+      columns: 1;
+    }
+  }
+</style>

@@ -1,0 +1,612 @@
+/* KostLens landing. Same validated token system as the product. */
+
+/* One typeface for the whole product, self-hosted.
+   "system-ui" was not a choice, it was the absence of one: the site looked
+   like Segoe UI on Windows, SF Pro on a Mac and Roboto on Android, so no
+   two visitors saw the same product. Inter is the variable cut - a single
+   48 kB file covers every weight we use, it ships with the repo (no CDN, no
+   third party watching our visitors, nothing for the CSP to allow), and its
+   tabular figures matter on a page that is mostly numbers.
+   `swap` on purpose: text must be readable before the font lands. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --surface-2: #222221;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --grid: #2c2c2a;
+  --ink: #ffffff;
+  --ink-2: #c3c2b7;
+  /* Measured, not picked. The old #898781 gave 4.43:1 on --surface-2, which is
+     under the 4.5:1 minimum, and --muted is what table captions and field labels
+     are written in: the text most likely to be read by someone who needs it and
+     least likely to be read by whoever chose the colour. #918f88 gives 4.92:1
+     there and 6.01:1 on --page. It is the SMALLEST step that clears the bar on
+     purpose, because a bigger jump would close the gap to --ink-2 (#c3c2b7) and
+     flatten the three levels of emphasis into two. */
+  --muted: #918f88;
+  --openai: #3987e5;
+  --anthropic: #008300;
+  --google: #d55181;
+  --other: #eda100;
+  --warning: #fab219;
+  --good: #0ca30c;
+  --accent: #3987e5;
+  /* The accent as bare channels, so every rule that mixes it can name its own
+     alpha. The blue used to be written out as rgba(57, 135, 229, ...) in ten
+     separate places here and seven more in the dashboard, which made changing
+     the brand colour a hunt rather than an edit, and a hunt always leaves one
+     behind. `--accent` above stays for the solid uses; this is for the tints. */
+  --accent-rgb: 57 135 229;
+  --accent-soft: rgb(var(--accent-rgb) / 0.14);
+  /* The blue of the FILLED button, deeper than the accent by measurement: white on
+     `--accent` gives 3.64:1 and the minimum for text is 4.5:1. On this one it gives
+     5.27:1, at the same hue of 213 degrees. Links and charts stay on the accent, where
+     the target is 3:1 and it clears it comfortably. Identical to the dashboard, so the
+     two buttons are the same button. */
+  --accent-solid: #2a6cbe;
+  --accent-solid-down: #23599c;
+  /* One sans and one monospace stack for the whole product. */
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  /* Code sits one step below --page so a snippet reads as inset. */
+  --code-bg: #101010;
+  --code-bar: #141413;
+  --radius: 12px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* ---- Type scale ----
+     Twelve steps for the whole product. Before this there were 23 sizes on
+     the site and 14 in the app, with 12 / 12.5 / 13 / 13.5 living as four
+     different things: nobody sees the half-pixel, but the accumulation is
+     exactly what makes an interface feel improvised. Each step is far
+     enough from the next to read as a decision.
+     The two exceptions left in place are decorative glyphs (the 7px deploy
+     marker and the 9px chart triangle), which are icons drawn with text,
+     not type. */
+  --fs-3xs: 10px;   /* uppercase micro-labels, badges */
+  --fs-2xs: 11px;   /* kickers, captions */
+  --fs-xs: 12px;    /* dense meta, table secondary */
+  --fs-sm: 13px;    /* dense body: nav, cards, tables */
+  --fs-md: 14px;    /* app body */
+  --fs-lg: 15px;    /* landing body, page titles */
+  --fs-xl: 17px;    /* lede */
+  --fs-2xl: 20px;   /* section subheads */
+  --fs-3xl: 24px;   /* KPI values, big card titles */
+  --fs-4xl: 30px;   /* h2 */
+  --fs-5xl: 34px;   /* page h1, price */
+  --fs-6xl: 44px;   /* hero h1 */
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+html, body { margin: 0; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font: var(--fs-lg)/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+/* A link INSIDE a sentence is underlined, and the reason is measured rather than
+   stylistic: `--accent` against `--ink-2`, the colour of the text it sits in,
+   gives 2.03:1, and the bar for telling a link apart by COLOUR ALONE is 3:1.
+   Blue on grey feels like plenty until it is measured against the text it has to
+   beat rather than against the background.
+   The pages with links buried in prose are the Terms and the Privacy Policy, the
+   two where somebody is hunting for one specific answer. Chrome links (nav,
+   footer columns, buttons) are left alone: their position already says what they
+   are, which is why this is scoped to `p` and not to `a`. */
+p a { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgb(var(--accent-rgb) / 0.55); }
+p a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, pre, .num { font-variant-numeric: tabular-nums; }
+::selection { background: rgb(var(--accent-rgb) / 0.35); }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+/* ---------- Nav ---------- */
+/* The rule under the nav appears only once there is something to separate. At
+   the top of the page nothing has passed beneath it yet, so the line divides the
+   header from thin air, and a divider with nothing on the far side is just a
+   line. The border is declared at full width from the start and only its COLOUR
+   changes, so nothing reflows when it appears. */
+.nav {
+  position: sticky; top: 0; z-index: 10;
+  background: rgba(13, 13, 13, 0.82);
+  backdrop-filter: blur(10px) saturate(1.4);
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+.nav.scrolled { border-bottom-color: var(--border); }
+/* Three columns, not a flex row: the middle one is centred against the
+   PAGE, so the links sit dead centre no matter how wide the wordmark or the
+   buttons get. Pushing them with auto margins centres them against whatever
+   space is left over, which is a different place and looks like an accident. */
+.nav .wrap {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  gap: 22px; height: 58px;
+}
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: var(--fs-lg); color: var(--ink); letter-spacing: -0.01em; }
+.brand:hover { text-decoration: none; }
+/* `.brand .mark` used to live here, drawing the favicon as the background of a 23px
+   square, and no HTML used the class: the header has always shown the full wordmark
+   through `.brand-logo`. A dead rule that looks alive costs the next person, who reads
+   it, assumes something depends on it, and keeps it. */
+/* 26px, up from 24. The mark inside the wordmark is 68 units of a 76-unit box,
+   so at 24 the symbol landed at 21px and the letters at 11, against 14px
+   navigation right beside them: the brand read as a caption for its own icon.
+   The lockup was rebalanced too; this is the other half of the same fix. */
+.brand-logo { height: 26px; width: auto; display: block; }
+.nav-links { display: flex; gap: 4px; justify-content: center; }
+.nav-links a {
+  color: var(--ink-2); font-size: var(--fs-sm); padding: 6px 10px; border-radius: 7px;
+  transition: color 0.15s, background 0.15s;
+}
+.nav-links a:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); text-decoration: none; }
+.nav-cta { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+
+.btn {
+  display: inline-block; border-radius: 8px; padding: 9px 16px;
+  font-size: var(--fs-sm); font-weight: 600; border: 1px solid transparent; cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s var(--ease), box-shadow 0.15s;
+}
+.btn:hover { text-decoration: none; }
+.btn:active { transform: translateY(1px); }
+.btn.primary {
+  background: var(--accent-solid);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.btn.primary:hover { background: var(--accent-solid-down); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 14px rgb(var(--accent-rgb) / 0.35); }
+.btn.ghost { border-color: var(--border-strong); color: var(--ink-2); background: transparent; }
+.btn.ghost:hover { color: var(--ink); border-color: var(--muted); background: rgba(255, 255, 255, 0.04); }
+.btn.big { padding: 12px 22px; font-size: var(--fs-lg); border-radius: 9px; }
+
+/* ---------- Hero ---------- */
+.hero {
+  padding: 88px 0 0;
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  /* One restrained glow. Decoration, not a light show. */
+  content: "";
+  position: absolute; inset: -40% -20% auto;
+  height: 520px;
+  background:
+    radial-gradient(600px 320px at 68% 30%, rgb(var(--accent-rgb) / 0.13), transparent 70%),
+    radial-gradient(420px 260px at 22% 10%, rgb(var(--accent-rgb) / 0.07), transparent 70%);
+  pointer-events: none;
+}
+.hero > .wrap { position: relative; }
+.hero > .wrap:first-child { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items: center; }
+.hero h1 {
+  margin: 0 0 16px; font-size: var(--fs-6xl); line-height: 1.1;
+  font-weight: 700; letter-spacing: -0.028em;
+}
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero .lede { color: var(--ink-2); font-size: var(--fs-xl); margin: 0 0 26px; max-width: 34em; }
+.hero .ctas { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.hero .fine { margin-top: 14px; font-size: var(--fs-xs); color: var(--muted); }
+
+/* Hero mock: a miniature of the real dashboard, pure CSS. */
+.mock {
+  background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: 14px;
+  padding: 0 18px 18px; box-shadow: var(--shadow-pop);
+}
+.mock-head {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 -18px 16px; padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.mock-head > i { width: 9px; height: 9px; border-radius: 50%; background: var(--grid); }
+.mock-head > span { font-size: var(--fs-2xs); color: var(--muted); margin-left: 8px; letter-spacing: 0.02em; }
+.mock-head .live { margin-left: auto; display: flex; align-items: center; gap: 5px; color: var(--good); text-transform: uppercase; font-size: var(--fs-3xs); letter-spacing: 0.08em; }
+.mock-head .live i { width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+.mock-kpis { display: flex; gap: 22px; margin-bottom: 16px; }
+.mock-kpis .lbl { font-size: var(--fs-3xs); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.mock-kpis .val { font-size: var(--fs-2xl); font-weight: 650; letter-spacing: -0.02em; margin-top: 2px; }
+.mock-kpis .val small { font-size: var(--fs-xs); color: var(--good); font-weight: 500; margin-left: 6px; }
+.mock-bars { display: flex; align-items: flex-end; gap: 5px; height: 96px; border-bottom: 1px solid var(--grid); padding-bottom: 1px; }
+.mcol { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
+.mcol i { display: block; border-radius: 2px 2px 0 0; }
+.mcol i + i { margin-top: 2px; }
+.mcol .flag { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); font-size: var(--fs-3xs); color: var(--warning); }
+.mcol .dep { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); font-size: 7px; color: var(--accent); }
+.mock-rows { margin-top: 22px; display: flex; flex-direction: column; gap: 8px; }
+.mock-rows > div {
+  display: flex; align-items: center; gap: 9px; font-size: var(--fs-xs); color: var(--ink-2);
+}
+.mock-rows .track { flex: 1; height: 5px; border-radius: 3px; background: var(--grid); overflow: hidden; }
+.mock-rows .track i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.mock-rows b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pdot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; flex: none; }
+
+/* Load-in animation: bars grow once, staggered. Only for people who did
+   not ask the OS for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .mock { animation: rise 0.6s var(--ease) both; }
+  .hero-copy { animation: rise 0.5s var(--ease) both; }
+  .mcol i { transform-origin: bottom; animation: grow 0.55s var(--ease) both; animation-delay: calc(var(--d, 0) * 45ms + 0.25s); }
+  .mock-rows .track i { transform-origin: left; animation: reach 0.7s var(--ease) both; animation-delay: 0.7s; }
+  .mock-head .live i { animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes reach { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+}
+
+/* Stats strip: real numbers under the hero. */
+.stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
+  margin-top: 56px; padding: 22px 0;
+  border-top: 1px solid var(--border);
+}
+.stats > div { display: flex; align-items: baseline; gap: 10px; }
+.stats b { font-size: var(--fs-3xl); font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.stats span { font-size: var(--fs-xs); color: var(--muted); line-height: 1.4; }
+
+/* ---------- Sections ---------- */
+section { padding: 72px 0; }
+section.alt { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.kicker { font-size: var(--fs-2xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin: 0 0 10px; }
+h2.title { margin: 0 0 10px; font-size: var(--fs-4xl); letter-spacing: -0.022em; font-weight: 700; }
+.sub { color: var(--ink-2); margin: 0 0 34px; max-width: 44em; }
+
+/* Compare */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.compare .card { border-radius: var(--radius); padding: 22px; border: 1px solid var(--border); background: var(--page); box-shadow: var(--shadow-card); }
+section.alt .compare .card { background: var(--surface-2); }
+.compare .card.win { border-color: rgb(var(--accent-rgb) / 0.4); }
+.compare h3 { margin: 0 0 4px; font-size: var(--fs-lg); }
+.compare .who { font-size: var(--fs-xs); color: var(--muted); margin-bottom: 14px; }
+.compare ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.compare li { display: flex; gap: 9px; font-size: var(--fs-sm); color: var(--ink-2); }
+.compare li::before { content: "•"; color: var(--muted); flex: none; }
+.compare .card.win li::before { content: "✓"; color: var(--good); }
+
+/* Feature grid */
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.feat {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 18px; box-shadow: var(--shadow-card);
+  transition: border-color 0.2s, transform 0.2s var(--ease), box-shadow 0.2s;
+}
+.feat:hover { border-color: var(--border-strong); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+section.alt .feat { background: var(--surface-2); }
+.feat .ic {
+  margin-bottom: 12px; display: grid; place-items: center;
+  width: 32px; height: 32px; border-radius: 8px;
+  background: var(--accent-soft); color: var(--accent);
+}
+.feat .ic svg { width: 17px; height: 17px; display: block; }
+.feat h3 { margin: 0 0 6px; font-size: var(--fs-md); font-weight: 600; }
+.feat p { margin: 0; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.5; }
+
+/* Showcase: two wide product moments under the feature grid. */
+.showcase { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.show-card {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: center;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 22px; box-shadow: var(--shadow-card);
+}
+.show-copy h3 { margin: 0 0 8px; font-size: var(--fs-lg); }
+.show-copy p { margin: 0; font-size: var(--fs-xs); color: var(--ink-2); line-height: 1.55; }
+.show-visual { min-width: 0; }
+.mock-rows.tall { margin: 0; gap: 10px; }
+.alert-mock {
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; font-size: var(--fs-xs); color: var(--ink-2);
+}
+.alert-mock .ahead { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-weight: 600; color: var(--ink); font-size: var(--fs-2xs); }
+.alert-mock .adot { width: 16px; height: 16px; border-radius: 4px; background: var(--accent); }
+.alert-mock .atime { color: var(--muted); font-weight: 400; margin-left: auto; font-size: var(--fs-3xs); }
+.alert-mock b { display: block; color: var(--ink); font-size: var(--fs-xs); margin-bottom: 4px; }
+.alert-mock p { margin: 0 0 4px; }
+.alert-mock .actx { color: var(--muted); }
+.alert-mock code { font-size: var(--fs-2xs); background: var(--page); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+
+/* Steps + code */
+
+/* The three integration paths, presented as three AUDIENCES.
+   The same card as `.step`, without the number: there is no order between them, and a
+   "1" on the first would say a next step exists when in fact the person picks ONE. What
+   replaces the number is the `.how` line, which answers on the second line the question
+   the title raises: "and how do I do that?". */
+.ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 26px; }
+.way {
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+  background: var(--surface); box-shadow: var(--shadow-card);
+}
+section.alt .way { background: var(--surface-2); }
+.way h3 { margin: 0 0 4px; font-size: var(--fs-md); }
+.way .how {
+  margin: 0 0 10px; font-size: var(--fs-2xs); letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--accent); font-weight: 600;
+}
+.way p { margin: 0; font-size: var(--fs-xs); color: var(--ink-2); }
+.way b { color: var(--ink); font-weight: 600; }
+
+.code-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.code-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.codebox { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.codebox .bar { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--border); font-size: var(--fs-2xs); color: var(--muted); letter-spacing: 0.04em; }
+.codebox pre { margin: 0; padding: 14px 16px; overflow-x: auto; font: var(--fs-xs)/1.65 var(--mono); color: var(--ink-2); }
+
+/* Tabbed code: one box, three languages. */
+.codetabs { max-width: 780px; margin: 0 auto; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; background: var(--code-bg); box-shadow: var(--shadow-card); }
+.tabbar { display: flex; align-items: stretch; border-bottom: 1px solid var(--border); background: var(--code-bar); }
+.tabbar [role="tablist"] { display: flex; }
+/* Pushed to the far end so it never reads as a fourth language. Quiet until the
+   box is hovered, because the button is an affordance for someone who already
+   decided to use the snippet, not a thing to notice while reading it. */
+.tabbar .copy {
+  appearance: none; margin-left: auto; align-self: center; margin-right: 10px;
+  background: none; border: 1px solid transparent; border-radius: 6px;
+  color: var(--muted); font: inherit; font-size: var(--fs-2xs); font-weight: 600;
+  padding: 5px 10px; cursor: pointer; opacity: 0;
+  transition: color 0.15s, border-color 0.15s, opacity 0.15s;
+}
+.codetabs:hover .copy, .tabbar .copy:focus-visible { opacity: 1; }
+.tabbar .copy:hover { color: var(--ink); border-color: var(--border-strong); }
+/* Confirmation is the label, so the colour only has to agree with it: it never
+   carries the meaning alone. */
+.tabbar .copy[data-state="done"] { opacity: 1; color: var(--good); }
+.tabbar .copy[data-state="failed"] { opacity: 1; color: var(--warning); }
+/* Touch has no hover, so there the button is simply always visible. */
+@media (hover: none) {
+  .tabbar .copy { opacity: 1; }
+}
+.tabbar [role="tab"] {
+  appearance: none; background: none; border: 0; border-bottom: 2px solid transparent;
+  color: var(--muted); font: inherit; font-size: var(--fs-xs); font-weight: 600;
+  padding: 10px 16px; cursor: pointer; transition: color 0.15s, border-color 0.15s;
+}
+.tabbar [role="tab"]:hover { color: var(--ink-2); }
+.tabbar [role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.codepanel pre {
+  margin: 0; padding: 20px 22px; overflow-x: auto; min-height: 210px;
+  font: var(--fs-xs)/1.65 var(--mono); color: var(--ink-2);
+}
+.codepanel .c, .codebox .c { color: var(--muted); }
+/* Syntax colors reuse the system palette: keyword = accent, string = good. */
+.codepanel .k, .codebox .k { color: var(--accent); }
+.codepanel .s, .codebox .s { color: var(--good); }
+
+/* Pricing */
+.plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: stretch; }
+.plan {
+  border: 1px solid var(--border); border-radius: 14px; padding: 24px;
+  background: var(--surface); display: flex; flex-direction: column; box-shadow: var(--shadow-card);
+  transition: border-color 0.2s, transform 0.2s var(--ease);
+}
+.plan:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+.plan.hot { border-color: rgb(var(--accent-rgb) / 0.55); position: relative; background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.06), var(--surface) 40%); }
+.plan.hot:hover { border-color: rgb(var(--accent-rgb) / 0.8); }
+.plan.hot .flag2 { position: absolute; top: -10px; left: 20px; background: var(--accent); color: #fff; font-size: var(--fs-3xs); font-weight: 700; letter-spacing: 0.05em; padding: 2px 9px; border-radius: 999px; }
+.plan h3 { margin: 0; font-size: var(--fs-md); }
+.plan .for { font-size: var(--fs-xs); color: var(--muted); margin-top: 3px; }
+.plan .price { font-size: var(--fs-5xl); font-weight: 700; letter-spacing: -0.03em; margin: 12px 0 2px; }
+.plan .price small { font-size: var(--fs-sm); color: var(--muted); font-weight: 500; }
+.plan .cap { font-size: var(--fs-xs); color: var(--muted); margin-bottom: 16px; }
+.plan ul { list-style: none; margin: 0 0 22px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.plan li { font-size: var(--fs-sm); color: var(--ink-2); display: flex; gap: 8px; }
+.plan li::before { content: "✓"; color: var(--good); flex: none; }
+.plan .btn { margin-top: auto; text-align: center; }
+
+/* FAQ accordion: native details, no JS to break. */
+/* Centred block: heading and accordion share one axis. A narrow column
+   pinned left under a full-width heading reads as a layout accident. */
+.faq-wrap { text-align: center; }
+.faq-wrap .faq { text-align: left; }
+/* Centred: a narrow column pinned to the left under a full-width heading
+   reads as a layout accident. */
+.faq { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+.qa {
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--surface-2); overflow: hidden;
+  transition: border-color 0.2s;
+}
+.qa[open] { border-color: var(--border-strong); }
+.qa summary {
+  cursor: pointer; list-style: none; position: relative;
+  padding: 15px 44px 15px 18px; font-size: var(--fs-md); font-weight: 600; color: var(--ink);
+  transition: background 0.15s;
+}
+.qa summary:hover { background: rgba(255, 255, 255, 0.03); }
+.qa summary::-webkit-details-marker { display: none; }
+.qa summary::after {
+  content: ""; position: absolute; right: 18px; top: 50%;
+  width: 8px; height: 8px; border-right: 1.75px solid var(--muted); border-bottom: 1.75px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg); transition: transform 0.2s var(--ease);
+}
+.qa[open] summary::after { transform: translateY(-30%) rotate(225deg); }
+.qa p { margin: 0; padding: 0 18px 16px; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.6; }
+
+/* Final CTA */
+.cta-end { text-align: center; padding: 84px 0; position: relative; overflow: hidden; }
+.cta-end::before {
+  content: ""; position: absolute; inset: auto 0 -60%;
+  height: 300px; background: radial-gradient(480px 220px at 50% 100%, rgb(var(--accent-rgb) / 0.12), transparent 70%);
+  pointer-events: none;
+}
+.cta-end .wrap { position: relative; }
+.cta-end h2 { font-size: var(--fs-4xl); letter-spacing: -0.02em; margin: 0 0 10px; }
+.cta-end p { color: var(--ink-2); margin: 0 0 24px; }
+
+/* ---------- Footer ---------- */
+footer { border-top: 1px solid var(--border); padding: 44px 0 32px; background: var(--page); }
+.foot-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 28px; }
+.foot-brand .brand { margin-bottom: 10px; }
+.foot-brand p { margin: 0 0 6px; font-size: var(--fs-xs); color: var(--muted); max-width: 26em; line-height: 1.6; }
+.foot-col h4 { margin: 2px 0 12px; font-size: var(--fs-2xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.foot-col ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.foot-col a { color: var(--ink-2); font-size: var(--fs-sm); }
+.foot-col a:hover { color: var(--ink); text-decoration: none; }
+.foot-bottom {
+  display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
+  margin-top: 32px; padding-top: 18px; border-top: 1px solid var(--border);
+  font-size: var(--fs-xs); color: var(--muted);
+}
+.foot-bottom .spacer { flex: 1; }
+
+/* ---------- Legal pages ---------- */
+.legal { max-width: 760px; margin: 0 auto; padding: 56px 20px 72px; }
+.legal h1 { font-size: var(--fs-3xl); margin: 0 0 4px; }
+.legal .updated { color: var(--muted); font-size: var(--fs-xs); margin-bottom: 28px; }
+.legal h2 { font-size: var(--fs-lg); margin: 28px 0 8px; }
+.legal p, .legal li { font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.65; }
+.legal ul { padding-left: 20px; margin: 8px 0; }
+.legal code { font-size: var(--fs-xs); }
+
+/* ---------- Contact ---------- */
+.contact-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 26px 0; }
+/* Column layout so the address sits on the same line in both cards even
+   when the paragraphs above differ in length. */
+.contact-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 22px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; }
+.contact-card h2 { margin: 0 0 6px; font-size: var(--fs-lg); }
+.contact-card p { margin: 0 0 14px; font-size: var(--fs-sm); color: var(--ink-2); line-height: 1.6; }
+.contact-card .mail { margin-top: auto; font-size: var(--fs-md); font-weight: 600; }
+
+/* ---------- Docs & calculator pages ---------- */
+.page-head { padding: 48px 0 8px; }
+.page-head h1 { margin: 0 0 8px; font-size: var(--fs-5xl); letter-spacing: -0.02em; }
+.page-head p { color: var(--ink-2); margin: 0; max-width: 46em; }
+.prose { padding: 24px 0 72px; }
+
+/* Topic index at the top of the docs. Four columns that collapse to two and
+   then to one, so it never becomes a wall of links on a phone. */
+.doc-toc {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 28px;
+  margin: 8px 0 16px; padding: 20px 22px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+}
+.doc-toc h3 { margin: 0 0 8px; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.doc-toc ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.doc-toc li { font-size: var(--fs-sm); }
+.doc-toc a { color: var(--ink-2); text-decoration: none; }
+.doc-toc a:hover { color: var(--ink); text-decoration: underline; }
+@media (max-width: 860px) { .doc-toc { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 480px) { .doc-toc { grid-template-columns: 1fr; } }
+
+/* An anchored heading must not land under the sticky header. */
+.prose h2 { font-size: var(--fs-2xl); letter-spacing: -0.01em; margin: 40px 0 8px; scroll-margin-top: 84px; }
+.prose h3 { font-size: var(--fs-lg); margin: 24px 0 6px; }
+.prose p, .prose li { color: var(--ink-2); font-size: var(--fs-md); }
+.prose code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; font-size: var(--fs-xs); }
+.prose pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font: var(--fs-xs)/1.65 var(--mono); color: var(--ink-2); }
+.prose pre code { background: none; border: 0; padding: 0; }
+.note { border-left: 3px solid var(--accent); background: rgb(var(--accent-rgb) / 0.07); border-radius: 0 8px 8px 0; padding: 10px 14px; font-size: var(--fs-sm); color: var(--ink-2); }
+
+.calc { display: grid; grid-template-columns: 260px 1fr; gap: 20px; align-items: start; margin: 26px 0; }
+.calc .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; position: sticky; top: 76px; }
+.calc label { display: block; font-size: var(--fs-2xs); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+.calc label:first-child { margin-top: 0; }
+.calc input {
+  width: 100%; background: var(--page); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--ink); font: inherit; font-size: var(--fs-md); padding: 9px 11px;
+  transition: border-color 0.15s;
+}
+.calc input:focus { border-color: var(--accent); outline: none; }
+.tbl-scroll { overflow-x: auto; }
+
+/* Comparison table on /pricing. The verdict columns are centred and given a
+   fixed width so the eye can scan straight down them, and the question column
+   is allowed to wrap: it is the only cell with a sentence in it. */
+.cmp-tbl td.q { white-space: normal; color: var(--ink); }
+.cmp-tbl th.mid, .cmp-tbl td.mid { text-align: center; width: 150px; }
+.cmp-tbl .yes { color: var(--good); font-weight: 600; }
+.cmp-tbl .no { color: var(--muted); }
+
+/* Small print under a block: the caveat that belongs with the claim. */
+.fine { color: var(--muted); font-size: var(--fs-xs); margin: 16px 0 0; max-width: 60em; }
+table.calc-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.calc-tbl th { text-align: left; font-size: var(--fs-3xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; padding: 0 10px 8px 0; }
+.calc-tbl td { padding: 8px 10px 8px 0; border-top: 1px solid var(--grid); color: var(--ink-2); white-space: nowrap; }
+.calc-tbl td.num, .calc-tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.calc-tbl td.num { color: var(--ink); }
+.calc-tbl .track { display: block; height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; min-width: 90px; }
+.calc-tbl .track i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+
+/* Full catalog reference: long, so it scrolls in its own box and filters. */
+.ref-intro { color: var(--muted); font-size: var(--fs-sm); margin: 0 0 12px; }
+#ref-filter {
+  width: 100%; max-width: 380px; margin-bottom: 12px; padding: 9px 11px;
+  background: var(--page); border: 1px solid var(--grid); border-radius: 8px;
+  color: var(--ink); font-size: var(--fs-sm); font-family: inherit;
+  transition: border-color 0.15s;
+}
+#ref-filter:focus { outline: none; border-color: var(--accent); }
+#ref-tbl .prov { color: var(--muted); font-size: var(--fs-xs); }
+
+/* Add-to-comparison controls. Both buttons live in a narrow last column
+   that stays empty until there is something to do, so the table reads as a
+   table first. */
+.calc-tbl td.add-cell, .calc-tbl td.drop-cell { text-align: right; width: 1%; padding-right: 0; }
+.add-btn {
+  background: transparent; border: 1px solid var(--border); color: var(--ink-2);
+  border-radius: 6px; padding: 3px 10px; font-size: var(--fs-2xs); font-family: inherit;
+  cursor: pointer; transition: border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+.add-btn:hover { border-color: var(--border-strong); color: var(--ink); }
+.add-btn.on { border-color: var(--accent); color: var(--accent); }
+.drop-btn {
+  background: transparent; border: 0; color: var(--muted); cursor: pointer;
+  font-size: var(--fs-md); line-height: 1; padding: 2px 4px; font-family: inherit;
+}
+.drop-btn:hover { color: var(--ink); }
+/* Only on rows outside the big three, where the name alone is ambiguous
+   (bedrock's claude-sonnet-5 is not anthropic's). */
+.calc-tbl .prov-tag {
+  color: var(--muted); font-size: var(--fs-2xs); margin-right: 6px;
+}
+.tbl-scroll:has(#ref-tbl) { max-height: 620px; overflow-y: auto; }
+.ref-none { color: var(--muted); font-size: var(--fs-sm); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 960px) {
+  .hero > .wrap:first-child { grid-template-columns: 1fr; gap: 36px; }
+  .hero h1 { font-size: var(--fs-5xl); }
+  .stats { grid-template-columns: repeat(2, 1fr); margin-top: 40px; }
+  .grid { grid-template-columns: repeat(2, 1fr); }
+  .showcase { grid-template-columns: 1fr; }
+  .ways { grid-template-columns: 1fr; }
+  .code-duo { grid-template-columns: 1fr; }
+  .code-trio { grid-template-columns: 1fr; }
+  .plans { grid-template-columns: 1fr; }
+  .compare { grid-template-columns: 1fr; }
+  .calc { grid-template-columns: 1fr; }
+  .calc .panel { position: static; }
+  .foot-grid { grid-template-columns: 1fr 1fr; }
+  .contact-cards { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .nav-links { display: none; }
+  /* With the middle column gone, the three-column grid would leave a hole
+     where the links were. */
+  .nav .wrap { grid-template-columns: auto 1fr; }
+  .hero { padding: 56px 0 0; }
+  .hero h1 { font-size: var(--fs-4xl); }
+  .grid { grid-template-columns: 1fr; }
+  .show-card { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: 1fr 1fr; gap: 18px; }
+  .stats b { font-size: var(--fs-2xl); }
+  section { padding: 48px 0; }
+  .foot-grid { grid-template-columns: 1fr; gap: 22px; }
+}

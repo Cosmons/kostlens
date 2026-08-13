@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Needed for the `node:async_hooks` import in tags.ts. Declared explicitly
+    // rather than relied on by default: this is the only package in the repo
+    // that ships to npm, so what it assumes about the runtime should be
+    // written down where somebody reads it, not inherited by accident.
+    "types": ["node"]
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,47 @@
+{
+  "name": "llm-wrapped",
+  "version": "0.1.0",
+  "description": "Your AI spend, wrapped - a Spotify-Wrapped-style card for your OpenAI/Anthropic bill, right in the terminal. npx llm-wrapped",
+  "license": "MIT",
+  "type": "module",
+  "bin": "./dist/bin.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kostlens/sdks.git",
+    "directory": "typescript-llm-wrapped"
+  },
+  "homepage": "https://kostlens.com",
+  "keywords": [
+    "llm",
+    "openai",
+    "anthropic",
+    "ai-cost",
+    "wrapped",
+    "cli",
+    "spend"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "yarn build",
+    "preview": "tsx preview.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.0.17"
+  },
+  "bugs": {
+    "url": "https://github.com/kostlens/sdks/issues"
+  }
+}

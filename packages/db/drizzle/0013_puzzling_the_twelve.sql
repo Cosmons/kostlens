@@ -1,0 +1,1 @@
+ALTER TABLE "provider_connections" ADD COLUMN "external_account_id" text DEFAULT '' NOT NULL;

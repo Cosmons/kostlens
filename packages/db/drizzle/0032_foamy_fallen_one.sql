@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "cache_write_1h_tokens" integer DEFAULT 0 NOT NULL;

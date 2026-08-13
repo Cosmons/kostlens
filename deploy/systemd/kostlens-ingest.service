@@ -1,0 +1,24 @@
+[Unit]
+Description=KostLens Ingest (SDK events)
+After=network.target postgresql.service
+Wants=postgresql.service
+# See kostlens-api.service: without the limit, Restart=always would hide a crash
+# loop and OnFailure would never warn. It weighs more here - ingest being down
+# means customer events are refused, which is lost data.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+OnFailure=kostlens-notify@%n.service
+
+[Service]
+Type=simple
+User=kostlens
+WorkingDirectory=/opt/kostlens/app
+EnvironmentFile=/etc/kostlens/ingest.env
+ExecStart=/usr/bin/yarn workspace @kostlens/ingest start
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

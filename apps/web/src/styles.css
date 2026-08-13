@@ -1,0 +1,847 @@
+/* KostLens - design tokens (validated palette, dark by design) */
+
+/* Same self-hosted typeface as the landing, declared identically, so the
+   dashboard is not a different-looking product from the site the customer
+   just bought from. See the note in apps/landing/src/styles/landing.css. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --surface-2: #222221;
+  --border: rgba(255, 255, 255, 0.1);
+  --grid: #2c2c2a;
+  --ink: #ffffff;
+  --ink-2: #c3c2b7;
+  /* Measured, not picked. The old #898781 gave 4.43:1 on --surface-2, which is
+     under the 4.5:1 minimum, and --muted is what table captions and field labels
+     are written in: the text most likely to be read by someone who needs it and
+     least likely to be read by whoever chose the colour. #918f88 gives 4.92:1
+     there and 6.01:1 on --page. It is the SMALLEST step that clears the bar on
+     purpose, because a bigger jump would close the gap to --ink-2 (#c3c2b7) and
+     flatten the three levels of emphasis into two. */
+  --muted: #918f88;
+  --openai: #3987e5;
+  --anthropic: #008300;
+  --google: #d55181;
+  --other: #eda100;
+  --warning: #fab219;
+  --critical: #d03b3b;
+  --good: #0ca30c;
+  --accent: #3987e5;
+  /**
+   * The blue of the FILLED button, deeper than the accent, and the difference is
+   * measured rather than a matter of taste.
+   *
+   * White semibold 14px text on `--accent` gives 3.64:1, and the minimum for text that
+   * size is 4.5:1. It was the most clicked element in the product failing the one
+   * accessibility test that has a number. On `#2a6cbe`, the same hue at 213 degrees,
+   * it gives 5.27:1.
+   *
+   * A separate token rather than a darker `--accent` for everything: the accent also
+   * paints links, chart lines and borders, and there the target is 3:1 against the dark
+   * background, which it already clears comfortably (5.34:1). Darkening everything
+   * would dull the brand for nothing.
+   */
+  --accent-solid: #2a6cbe;
+  --accent-solid-down: #23599c;
+  --accent-down: #2f78d2; /* hover: same hue one step down, identical to the landing */
+  /* The accent as bare channels, so every rule that mixes it can name its own
+     alpha instead of writing the blue out again. Identical to the landing, and
+     for the same reason: the colour was spelled as rgba(57, 135, 229, ...) in
+     seven places here, so changing the brand blue was a hunt across two files
+     and a hunt always leaves one behind.
+     `--accent-soft` used to sit here as a tenth spelling of it, and no rule in
+     this app ever referenced it. */
+  --accent-rgb: 57 135 229;
+  /* One sans and one monospace stack for the whole product, so nothing
+     renders in one font on the site and another in the dashboard. */
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  /* Red has two jobs: --critical fills and borders, --critical-ink is the
+     lighter tint that stays legible as small text on a dark surface.
+     Same hue, two roles, so nothing invents a third red. */
+  --critical-ink: #e66767;
+  --critical-down: #b83333;
+  /* Chart baseline sits one step above --grid so the axis reads as an axis. */
+  --axis: #383835;
+  /* ---- Type scale ----
+     Twelve steps for the whole product. Before this there were 23 sizes on
+     the site and 14 in the app, with 12 / 12.5 / 13 / 13.5 living as four
+     different things: nobody sees the half-pixel, but the accumulation is
+     exactly what makes an interface feel improvised. Each step is far
+     enough from the next to read as a decision.
+     The two exceptions left in place are decorative glyphs (the 7px deploy
+     marker and the 9px chart triangle), which are icons drawn with text,
+     not type. */
+  --fs-3xs: 10px;   /* uppercase micro-labels, badges */
+  --fs-2xs: 11px;   /* kickers, captions */
+  --fs-xs: 12px;    /* dense meta, table secondary */
+  --fs-sm: 13px;    /* dense body: nav, cards, tables */
+  --fs-md: 14px;    /* app body */
+  --fs-lg: 15px;    /* landing body, page titles */
+  --fs-xl: 17px;    /* lede */
+  --fs-2xl: 20px;   /* section subheads */
+  --fs-3xl: 24px;   /* KPI values, big card titles */
+  --fs-4xl: 30px;   /* h2 */
+  --fs-5xl: 34px;   /* page h1, price */
+  --fs-6xl: 44px;   /* hero h1 */
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font: var(--fs-md)/1.45 var(--sans);
+}
+a { color: var(--accent); text-decoration: none; }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- Shell ---------- */
+.shell { display: grid; grid-template-columns: 216px 1fr; min-height: 100vh; }
+.side {
+  border-right: 1px solid var(--border);
+  padding: 16px 12px;
+  display: flex; flex-direction: column; gap: 16px;
+  position: sticky; top: 0; height: 100vh;
+}
+.logo { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-weight: 650; letter-spacing: -0.01em; color: var(--ink); }
+.proj {
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: var(--fs-sm); color: var(--ink-2);
+  background: var(--surface);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* Project name plus create. `min-width: 0` on the child is what stops a long name
+   from pushing the "+" out of the bar: without it the flex item uses its content as
+   its minimum width and the ellipsis never gets to act. */
+.proj-row { display: flex; align-items: stretch; gap: 6px; }
+.proj-row > :first-child { flex: 1; min-width: 0; }
+.proj-new {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  width: 34px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--muted); cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.proj-new:hover:not(:disabled) { color: var(--ink); border-color: var(--grid); }
+.proj-new:disabled { opacity: 0.5; cursor: default; }
+.proj-new:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* The same box as `.proj`, but clickable: with more than one project the name becomes
+   the selector, in the place the name already was. It appears only when there is
+   somewhere to go, because a selector with one option is a button that does nothing. */
+.proj-switch {
+  width: 100%;
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 28px 8px 10px; font: inherit; font-size: var(--fs-sm);
+  color: var(--ink-2); background: var(--surface);
+  cursor: pointer; appearance: none;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* An arrow drawn like the sidebar's: a thin stroke (1.75, matching lucide), rounded
+     cap and a muted colour. The first version used a thick dark "v" that became the
+     heaviest element in the bar, the arrow shouting louder than the project name. It
+     only needs to say "this opens". */
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23898781' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'><path d='M4 6.5 8 10.5 12 6.5'/></svg>");
+  background-repeat: no-repeat; background-position: right 8px center;
+  background-size: 14px 14px;
+}
+.proj-switch:hover { color: var(--ink); border-color: var(--grid); }
+.proj-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav a, .nav span {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; border-radius: 7px;
+  color: var(--ink-2); font-size: var(--fs-sm);
+}
+.nav a:hover { background: rgba(255, 255, 255, 0.05); color: var(--ink); }
+.nav a.on { background: rgb(var(--accent-rgb) / 0.13); color: var(--ink); }
+.nav span.soon { color: var(--muted); cursor: default; }
+.nav .tag { margin-left: auto; font-size: var(--fs-3xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--grid); border-radius: 4px; padding: 1px 5px; }
+.side-foot { border-top: 1px solid var(--border); padding: 12px 8px 2px; }
+
+/* Everything below the project selector, so one rule can collapse it on a
+   phone. A plain column on desktop, which is what keeps `margin-top: auto` on
+   .side-aux pushing help and the plan card to the bottom of the bar. */
+.side-panel { display: flex; flex-direction: column; flex: 1; gap: 16px; min-height: 0; }
+.side-top { display: flex; align-items: center; }
+/* Mobile only; the media query turns it on. */
+.side-toggle {
+  display: none; place-items: center;
+  width: 36px; height: 36px; flex: none;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--ink-2); cursor: pointer;
+}
+.side-toggle:hover { color: var(--ink); border-color: var(--grid); }
+.plan-line { display: flex; justify-content: space-between; font-size: var(--fs-2xs); color: var(--muted); margin-bottom: 6px; }
+.meter { height: 4px; border-radius: 2px; background: var(--grid); overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+/* Three states, not two. The card promises "alerts at 80% and 100%", and the bar
+   treated 81% and 140% exactly the same, amber for both. But they are categorically
+   different things: one is "look at this before it happens" and the other is "it
+   already happened". The colour is what gets read before the number, so it has to
+   separate the two. */
+.meter > i.warn { background: var(--warning); }
+.meter > i.over { background: var(--critical); }
+
+.main { display: flex; flex-direction: column; min-width: 0; }
+/* Shortcut for skipping the sidebar: off screen until it takes focus via Tab. Moved
+   off screen by positioning rather than `display: none`, because genuinely hidden also
+   hides it from the screen reader and from focus, which are exactly who needs it.
+   `outline: none` on the target because focus lands on <main> programmatically rather
+   than by navigation: outlining the whole screen in blue startles without informing. */
+.skip {
+  position: absolute; left: -9999px; z-index: 60;
+  background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 7px;
+  padding: 9px 14px; font-size: var(--fs-sm); text-decoration: none;
+}
+.skip:focus { left: 8px; top: 8px; }
+.main:focus { outline: none; }
+.top {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 24px; border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--page); z-index: 5;
+}
+.top-title { min-width: 0; }
+.top h1 { font-size: var(--fs-lg); font-weight: 600; margin: 0; }
+.top-title p { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--muted); }
+.top-right { display: flex; align-items: center; gap: 10px; }
+/* How old the numbers are, and the button that makes them new. Deliberately
+   quiet: it is a caption on the data, not a control anyone came here to use, and
+   the timestamp is the half that matters. The label disappears on narrow screens
+   before the button does, because a Refresh you cannot reach is worse than a
+   timestamp you cannot see. */
+/* A label, not a control: there is nothing to click here any more. */
+.fresh { font-size: var(--fs-3xs); color: var(--muted); white-space: nowrap; }
+/* On a phone the header carries the title, the month and the avatar, and this
+   is the piece that loses. Reloading gets you a fresh number anyway. */
+@media (max-width: 720px) { .fresh { display: none; } }
+
+.month { display: flex; align-items: center; gap: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
+.month button { background: none; border: 0; color: var(--ink-2); padding: 6px 8px; cursor: pointer; border-radius: 6px; }
+.month button:disabled { color: var(--grid); cursor: default; }
+.month .label { font-size: var(--fs-xs); color: var(--ink-2); padding: 0 4px; min-width: 112px; text-align: center; }
+/* Quieter than the month itself: it answers a question rather than asking to be
+   read every time. Wider min-width above so adding it does not shove the arrows. */
+.month .tz { font-size: var(--fs-3xs); color: var(--muted); letter-spacing: 0.04em; }
+/* Initial plus email. In a tool that shows money, knowing WHICH ACCOUNT you are
+   looking with decides what people do, and the answer used to be two clicks away,
+   inside Account. */
+.avatar {
+  display: flex; align-items: center; gap: 8px;
+  height: 28px; padding: 0 10px 0 0; border: 0; border-radius: 999px;
+  background: none; cursor: pointer; color: var(--ink-2);
+  font-size: var(--fs-xs); max-width: 260px;
+  transition: background 0.15s, color 0.15s;
+}
+.avatar:hover { background: rgba(255, 255, 255, 0.05); color: var(--ink); }
+.avatar-dot {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent-down); color: #fff; font-weight: 600;
+  display: grid; place-items: center;
+}
+.avatar-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.content { padding: 20px 24px 48px; display: flex; flex-direction: column; gap: 16px; max-width: 1240px; width: 100%; margin: 0 auto; }
+
+/* ---------- Cards & KPIs ---------- */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
+.card h2 { margin: 0 0 2px; font-size: var(--fs-sm); font-weight: 600; }
+.card .sub { font-size: var(--fs-2xs); color: var(--muted); margin-bottom: 12px; }
+.card .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.kpis.kpis-5 { grid-template-columns: repeat(5, 1fr); }
+.was { color: var(--muted); text-decoration: line-through; }
+.kpi .lbl { font-size: var(--fs-2xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.kpi .val { font-size: var(--fs-3xl); font-weight: 600; letter-spacing: -0.02em; margin-top: 6px; }
+.kpi .sub2 { font-size: var(--fs-xs); color: var(--muted); margin-top: 4px; }
+.kpi .sub2 b { color: var(--ink-2); font-weight: 500; }
+
+/* ---------- Reconcile: our number against the provider's ---------- */
+.recon + .recon { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 16px; }
+/* auto-fit, so two providers do not force a horizontal scroll on a laptop and
+   a single one does not stretch four columns across the whole card. */
+.recon-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; }
+.recon-nums .sub2 { font-size: var(--fs-2xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.recon-nums .val { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.recon-nums .val.small { font-size: var(--fs-sm); font-weight: 500; color: var(--ink-2); }
+/* The difference is amber, never red. Red says "broken"; a gap against a usage
+   API is expected and explained right underneath. */
+.recon-nums .val.warn { color: var(--warning); }
+/* Same amber in the closed-months table, and for the same reason: a gap
+   against a usage API is expected, so red would be lying about its severity. */
+.card td.warn { color: var(--warning); font-variant-numeric: tabular-nums; }
+.recon-nums .val small { font-size: var(--fs-xs); font-weight: 500; color: var(--muted); margin-left: 6px; }
+.recon-why { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 14px; }
+.recon-why .sub2 { font-size: var(--fs-2xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.recon-why ul { margin: 0; padding-left: 16px; }
+.recon-why li { font-size: var(--fs-xs); color: var(--ink-2); margin-bottom: 4px; }
+.card .fine { font-size: var(--fs-2xs); color: var(--muted); line-height: 1.5; }
+
+/* ---------- Chart ---------- */
+.legend { display: flex; gap: 14px; font-size: var(--fs-xs); color: var(--ink-2); flex-wrap: wrap; }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+/* The legend now carries each provider's month total. Tabular figures so the
+   amounts line up with every other number on the screen instead of drifting. */
+.legend b { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* The summary line under a top-N table. Separated by a rule and dimmer than the
+   rows: it is about the rows, not one more of them. */
+.total-row td { border-top: 1px solid var(--border); padding-top: 10px; font-size: var(--fs-xs); }
+.chart-wrap { position: relative; margin-top: 14px; padding-left: 44px; }
+.gridlines { position: absolute; inset: 0 0 22px 44px; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; }
+.gl { border-top: 1px solid var(--grid); height: 0; position: relative; }
+.gl span { position: absolute; right: 100%; top: -7px; margin-right: 8px; font-size: var(--fs-3xs); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 220px; border-bottom: 1px solid var(--axis); }
+.day { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative; border-radius: 4px 4px 0 0; min-width: 0; }
+.day:hover { background: rgba(255, 255, 255, 0.04); }
+.day .seg { width: 100%; }
+.day .seg + .seg { margin-top: 2px; }
+.day .seg.top { border-radius: 4px 4px 0 0; }
+.day.future .stub { height: 2px; background: var(--grid); border-radius: 1px; }
+.spike-dot { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); color: var(--warning); font-size: var(--fs-xs); line-height: 1; }
+.spike-dot svg { display: block; }
+.deploy-dot {
+  position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
+  color: var(--accent); font-size: 9px; line-height: 1;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.9); pointer-events: none; z-index: 1;
+}
+.xrow { display: flex; gap: 6px; padding-left: 44px; margin-top: 6px; }
+.xrow span { flex: 1; text-align: center; font-size: var(--fs-3xs); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; }
+.tip {
+  position: fixed; z-index: 10; pointer-events: none;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 10px 12px; font-size: var(--fs-xs); min-width: 190px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.tip .t { font-weight: 600; margin-bottom: 6px; }
+.tip .r { display: flex; justify-content: space-between; gap: 16px; color: var(--ink-2); padding: 1.5px 0; }
+.tip .r span:last-child { font-variant-numeric: tabular-nums; color: var(--ink); }
+.tip .r.total { border-top: 1px solid var(--border); margin-top: 5px; padding-top: 5px; font-weight: 600; }
+.tip .r i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 6px; }
+
+/* ---------- Lists / tables ---------- */
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.duo2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 12px; }
+.rowline { display: grid; grid-template-columns: minmax(90px, 150px) 1fr 76px 44px; align-items: center; gap: 12px; padding: 7px 0; font-size: var(--fs-sm); }
+.rowline .name { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rowline .track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.05); }
+.rowline .track i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.rowline .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rowline .share { text-align: right; font-size: var(--fs-2xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tbl-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+th { text-align: left; font-size: var(--fs-3xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 500; padding: 0 8px 8px 0; }
+td { padding: 8px 8px 8px 0; border-top: 1px solid var(--grid); color: var(--ink-2); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num { color: var(--ink); }
+.cust { color: var(--ink); font-weight: 500; }
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid rgba(208, 59, 59, 0.45); color: var(--critical-ink);
+  font-size: var(--fs-2xs); padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+}
+.alert { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--grid); }
+.alert:first-of-type { border-top: 0; }
+.alert .ic { font-size: var(--fs-sm); line-height: 1.5; }
+.alert .ic svg { display: block; margin-top: 3px; }
+.alert .ic.warn { color: var(--warning); }
+.alert .ic.info { color: var(--accent); }
+.alert .t { font-size: var(--fs-sm); color: var(--ink); }
+.alert .d { font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; }
+.alert .when { margin-left: auto; font-size: var(--fs-2xs); color: var(--muted); white-space: nowrap; }
+
+/* ---------- Auth / onboarding / states ---------- */
+.center-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+
+/* Split auth: brand panel + form. The panel earns its space by saying what
+   the product is; a bare form says "unfinished". */
+/* Two halves, each with its content vertically centred. The first version
+   let the panel start at the top while the form floated in the middle of a
+   very wide empty half: on a big monitor that reads as an unfinished page.
+   The form is now a card on a surface, so it sits on something. */
+.auth-shell { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
+.auth-side {
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 56px; position: relative;
+  background:
+    radial-gradient(620px 380px at 25% 25%, rgb(var(--accent-rgb) / 0.13), transparent 70%),
+    var(--surface);
+  border-right: 1px solid var(--border);
+}
+.auth-side-inner { max-width: 420px; margin-left: auto; margin-right: 56px; }
+.auth-side h2 {
+  margin: 28px 0 24px; font-size: var(--fs-4xl); line-height: 1.18;
+  letter-spacing: -0.025em; font-weight: 700;
+}
+.auth-side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 11px; }
+.auth-side li { display: flex; gap: 10px; font-size: var(--fs-md); color: var(--ink-2); }
+.auth-side li::before { content: "✓"; color: var(--good); flex: none; }
+.auth-side-foot {
+  position: absolute; left: 56px; right: 56px; bottom: 32px;
+  margin: 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.6;
+}
+.auth-main { display: grid; place-items: center; padding: 40px 24px; position: relative; }
+.auth-sub { margin: -4px 0 2px; font-size: var(--fs-sm); color: var(--muted); }
+/* Legal text sits in the bottom corner, mirroring the panel's own footnote
+   on the left. Under the button it read as one more step in the form;
+   down here it reads as what it is, a statement about the account. */
+.auth-main-foot {
+  position: absolute; left: 24px; right: 24px; bottom: 32px;
+  margin: 0; text-align: center;
+}
+
+.auth-card {
+  width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 32px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+.auth-card h1 { font-size: var(--fs-2xl); }
+/* The wordmark belongs to the brand panel; inside the card it was a second
+   logo on the same screen. */
+.auth-card .logo { display: none; }
+
+@media (max-width: 900px) {
+  /* On mobile only the dot remains. The top bar shares space with the title and the
+     month selector, and the question "which account am I in?" hardly ever comes up
+     for someone opening the dashboard on a phone: it is usually a single account. */
+  .avatar-email { display: none; }
+  .avatar { padding-right: 0; }
+
+  .auth-shell { grid-template-columns: 1fr; min-height: 0; }
+  .auth-side {
+    padding: 26px 24px; border-right: 0; border-bottom: 1px solid var(--border);
+    position: static;
+  }
+  .auth-side-inner { margin: 0; max-width: none; }
+  .auth-side h2 { margin: 14px 0 0; font-size: var(--fs-xl); }
+  .auth-side ul, .auth-side-foot { display: none; }
+  .auth-main { padding: 28px 20px 56px; }
+  .auth-card { border: 0; box-shadow: none; padding: 4px 0; background: none; }
+  /* Without the tall column there is no corner to anchor to: it would go back to
+     floating over the form on a short screen. */
+  .auth-main-foot { position: static; margin-top: 24px; }
+}
+.auth-card h1 { font-size: var(--fs-2xl); margin: 0; letter-spacing: -0.01em; }
+.auth-card .hint { font-size: var(--fs-xs); color: var(--muted); }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: var(--fs-xs); color: var(--ink-2); }
+.field input {
+  background: var(--page); border: 1px solid var(--border); border-radius: 7px;
+  padding: 9px 10px; color: var(--ink); font: inherit;
+}
+.field input:focus { border-color: var(--accent); outline: none; }
+.btn {
+  background: var(--accent-solid); color: #fff; border: 0; border-radius: 7px;
+  padding: 9px 14px; font-weight: 600; cursor: pointer;
+}
+.btn:hover { background: var(--accent-solid-down); }
+.btn:disabled { opacity: 0.55; cursor: default; }
+.btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--ink-2); font-weight: 500; }
+.err { color: var(--critical-ink); font-size: var(--fs-xs); }
+.empty { text-align: center; padding: 48px 16px; color: var(--muted); }
+.empty h3 { color: var(--ink); font-size: var(--fs-lg); margin: 0 0 6px; }
+.empty p { font-size: var(--fs-sm); margin: 0 0 16px; }
+/* The card is centred, but a centred list of three options does not read: the bullets
+   float loose and every line starts somewhere different. */
+.empty-ways {
+  display: inline-block; text-align: left; margin: 0 0 18px; padding-left: 18px;
+  font-size: var(--fs-sm); line-height: 1.85; max-width: 620px;
+}
+.empty-ways b { color: var(--ink-2); font-weight: 600; }
+/* Boxed and left-aligned: it is a troubleshooting note, not a fourth way in,
+   and it is read line by line rather than scanned like the list above. */
+/* inline-block and the SAME max-width as .empty-ways above it. As a 560px
+   block it centred itself against the card while the list centred itself
+   against its own content, so the two never lined up and the note read as
+   knocked out of place. */
+.empty-already {
+  display: inline-block;
+  text-align: left;
+  max-width: 620px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.empty-already b { color: var(--ink-2); font-weight: 600; }
+.empty-already code { font-size: 0.95em; }
+.loading { padding: 60px; text-align: center; color: var(--muted); font-size: var(--fs-sm); }
+
+/* Undercounted spend - the one warning that must not look like decoration. */
+.notice { border-left: 3px solid var(--warning); margin-bottom: 16px; }
+.notice strong { display: block; color: var(--ink); font-size: var(--fs-sm); margin-bottom: 6px; }
+.notice p { color: var(--muted); font-size: var(--fs-xs); margin: 0 0 10px; line-height: 1.5; }
+.notice-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: var(--fs-xs); }
+.notice ul { margin: 0 0 10px; padding-left: 18px; color: var(--ink-2); font-size: var(--fs-xs); }
+.notice li { margin-bottom: 3px; }
+.notice code { color: var(--ink); font-size: var(--fs-xs); }
+.notice a { color: var(--accent); font-size: var(--fs-xs); }
+/* A <Link className="btn"> inside the notice is an <a>, and the rule above painted its
+   text with the SAME blue as the button's background: "Set your rate" came out blank,
+   invisible. It is the main action of the unpriced-spend warning, so it disappeared at
+   exactly the product's worst moment. */
+.notice a.btn { color: #fff; }
+
+/* ---------- Tabs & search ---------- */
+.tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--page); }
+.tab {
+  background: none; border: 0; color: var(--muted); cursor: pointer;
+  font-size: var(--fs-xs); padding: 6px 11px; border-right: 1px solid var(--border);
+}
+.tab:last-child { border-right: 0; }
+.tab:hover { color: var(--ink-2); }
+.tab.on { background: var(--surface-2); color: var(--ink); }
+.search {
+  background: var(--page); border: 1px solid var(--border); border-radius: 7px;
+  padding: 6px 10px; color: var(--ink); font: inherit; font-size: var(--fs-sm); min-width: 170px;
+}
+.search:focus { border-color: var(--accent); outline: none; }
+tr.rowbtn { cursor: pointer; }
+tr.rowbtn:hover td { background: rgba(255, 255, 255, 0.02); }
+tr.rowbtn.sel td { background: rgb(var(--accent-rgb) / 0.08); }
+
+/* ---------- Settings & Requests ---------- */
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.filters input, .filters select, .inline-form input, .inline-form select, .sim-find {
+  background: var(--page); border: 1px solid var(--border); border-radius: 7px;
+  padding: 7px 10px; color: var(--ink); font: inherit; font-size: var(--fs-sm);
+}
+.filters input:focus, .inline-form input:focus, .sim-find:focus { border-color: var(--accent); outline: none; }
+.sim-find { min-width: 200px; }
+/* The whole catalog fits inside the card instead of stretching the page: the list
+   scrolls on its own and the header with the search stays visible while searching. */
+.sim-list { max-height: 60vh; overflow-y: auto; }
+.sim-list thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.inline-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.inline-form input { flex: 1; min-width: 160px; }
+/* Rates are short numbers; giving them the same 160px as a model name
+   pushed the row onto three lines and made a five-field form look like a
+   wall. */
+.price-form input[type="number"] { flex: 0 1 128px; min-width: 108px; }
+.stack-form { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; max-width: 380px; }
+/* Sits between the toolbar and the customer table, and reads as a caveat on the
+   table rather than as an error: warning colour on the rule, not on the text,
+   because nothing here is broken. It is spend that has no customer on it yet. */
+.attribution-gap {
+  margin: 14px 0 4px; padding: 10px 12px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-left: 3px solid var(--warning); font-size: var(--fs-sm);
+}
+.attribution-gap .sub { margin: 6px 0 0; max-width: 78ch; }
+
+/* The finance destination sits BELOW the row of inputs, not inside it, because it
+   is not a third place to send everything: it is one named alert going to one more
+   person. The rule above the border is what says so; the border is what stops the
+   eye reading the label as a caption for the Slack field. */
+.finance-dest {
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+}
+.finance-dest label { font-size: var(--fs-sm); color: var(--ink); }
+.finance-dest input {
+  background: var(--page); border: 1px solid var(--border); border-radius: 7px;
+  padding: 7px 10px; color: var(--ink); font: inherit; font-size: var(--fs-sm);
+  width: 100%; max-width: 320px;
+}
+.finance-dest input:focus { border-color: var(--accent); outline: none; }
+.finance-dest .sub { margin: 0; max-width: 62ch; }
+/* What each role does. Name and description on the same line, with the name in a fixed
+   column so all three align and reading becomes comparison. Collapses to two lines when
+   narrow, where it does not fit. */
+.roles { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-2xs); }
+.roles > div { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: baseline; }
+.roles dt { color: var(--ink-2); }
+.roles dd { margin: 0; color: var(--muted); line-height: 1.45; }
+@media (max-width: 560px) {
+  .roles > div { grid-template-columns: 1fr; gap: 2px; }
+}
+/* Each upgrade is a button with what it changes underneath. Aligned to the top so a
+   longer text on one does not push the other's button down, and the text capped at a
+   readable width instead of stretching with the card. */
+.plan-opts { display: flex; gap: 16px; flex-wrap: wrap; align-items: start; margin-top: 12px; }
+.plan-opt { display: flex; flex-direction: column; gap: 6px; max-width: 260px; }
+.plan-opt .gain { font-size: var(--fs-2xs); color: var(--muted); line-height: 1.45; }
+.stack-form input {
+  background: var(--page); border: 1px solid var(--border); border-radius: 7px;
+  padding: 7px 10px; color: var(--ink); font: inherit; font-size: var(--fs-sm);
+}
+.stack-form input:focus { border-color: var(--accent); outline: none; }
+.ok-banner { color: var(--good, #0ca30c); font-size: var(--fs-xs); }
+.legal-note { font-size: var(--fs-2xs); color: var(--muted); text-align: center; line-height: 1.6; }
+.legal-note a { color: var(--ink-2); text-decoration: underline; }
+/* The only deliberate exception to the palette: Google's brand guidelines
+   support a dark-theme button (dark background, the four-color G), which we
+   use so sign-in matches our dark UI instead of a white block. */
+.btn.google-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: #131314; color: #e3e3e3; font-weight: 500; width: 100%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.btn.google-btn:hover { background: #1e1f20; }
+.divider {
+  display: flex; align-items: center; gap: 10px;
+  color: var(--muted); font-size: var(--fs-2xs); margin: 2px 0;
+}
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.linklike {
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--ink-2); font: inherit; font-size: var(--fs-xs);
+  text-decoration: underline; align-self: flex-end;
+}
+.linklike:hover { color: var(--ink); }
+.card.danger { border-color: rgba(208, 59, 59, 0.45); }
+.card.danger h2 { color: var(--critical-ink); }
+.btn.danger-btn { background: #d03b3b; color: #fff; }
+.btn.danger-btn:hover { background: var(--critical-down); }
+.btn.small { padding: 4px 10px; font-size: var(--fs-xs); }
+.pdot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 7px; }
+.status { font-size: var(--fs-2xs); padding: 2px 8px; border-radius: 999px; border: 1px solid; }
+.status.ok { color: var(--good); border-color: rgba(12, 163, 12, 0.4); }
+.status.bad { color: var(--critical-ink); border-color: rgba(208, 59, 59, 0.45); }
+/* Neither green nor red: nothing failed, we just do not know the price yet. Amber is
+   "look at this", which is exactly what is being asked. */
+.status.warn { color: var(--warning); border-color: rgba(196, 138, 24, 0.45); }
+.cache-note { color: var(--muted); font-size: var(--fs-2xs); }
+.key-reveal {
+  border: 1px solid rgb(var(--accent-rgb) / 0.4); border-radius: 8px;
+  padding: 12px; margin-bottom: 14px; background: rgb(var(--accent-rgb) / 0.06);
+}
+.key-reveal code {
+  display: block; font: var(--fs-xs)/1.65 var(--mono);
+  color: var(--ink); word-break: break-all;
+  /* One click selects the whole key - the manual fallback when the clipboard
+     API is blocked, since the key is only ever shown once. */
+  user-select: all;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1080px) {
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .kpis.kpis-5 { grid-template-columns: repeat(3, 1fr); }
+  .duo2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 860px) {
+  .shell { grid-template-columns: 1fr; }
+
+  /* Two rounds to get here, and both failures are worth keeping.
+     FIRST the sidebar became ONE horizontal row that scrolled sideways, so
+     reaching Settings meant dragging the bar with a finger and nothing on
+     screen said it could be dragged. THEN it became stacked rows, which showed
+     everything but spent 400px of a phone screen before the first number.
+     Now it is a drawer: identity and project stay, the rest collapses. */
+  .side {
+    position: static; height: auto;
+    flex-direction: column; align-items: stretch;
+    border-right: 0; border-bottom: 1px solid var(--border);
+    gap: 10px; padding: 12px;
+  }
+  .side-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .side-toggle { display: grid; }
+
+  .side-panel { display: none; }
+  .side[data-open="true"] .side-panel { display: flex; gap: 10px; }
+
+  /* Inside the drawer nothing is pushed to a bottom that no longer exists. */
+  .side-aux { margin-top: 0; padding-top: 10px; }
+
+  /* Destinations share the line and spill onto the next one instead of off the
+     screen. `flex: 1 1 auto` is what does it: without a basis they would each
+     claim their content width and overflow again. */
+  .nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .nav a, .nav span {
+    flex: 1 1 auto; justify-content: center;
+    white-space: nowrap; padding: 9px 10px;
+    background: var(--surface); border: 1px solid transparent;
+  }
+  .nav a.on { border-color: var(--border); }
+
+  .side-aux { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .side-aux a, .side-aux button { flex: 1 1 auto; justify-content: center; }
+
+  .duo { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .kpis { grid-template-columns: 1fr; }
+  .content { padding: 14px 12px 40px; }
+  .xrow span:nth-child(even) { visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+/* ---------- Interaction polish ---------- */
+/* Same palette, smoother edges: transitions only, no new colors. A B2B
+   dashboard earns trust by feeling settled, not flashy. */
+.btn { transition: background 0.15s, opacity 0.15s, border-color 0.15s, color 0.15s; }
+/* Ghost must reclaim its background: the shared .btn:hover now paints
+   --accent-down, which would turn every secondary button solid blue. */
+.btn.ghost:hover { background: rgba(255, 255, 255, 0.04); color: var(--ink); border-color: var(--muted); }
+.field input, .calc input, #ref-filter { transition: border-color 0.15s; }
+.nav a { transition: background 0.15s, color 0.15s; }
+.tab { transition: background 0.15s, color 0.15s; }
+.linklike { transition: color 0.15s; }
+.card { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+
+/* ---------- Skeletons ---------- */
+/* A shimmer built from the existing surfaces: no new colors, just the
+   card background sliding over itself. */
+.sk { background: var(--surface-2); border-radius: 6px; position: relative; overflow: hidden; }
+.sk::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+  transform: translateX(-100%);
+  animation: sk-sweep 1.35s ease-in-out infinite;
+}
+.sk-line { display: block; width: 100%; }
+.sk-chart { height: 220px; margin-top: 14px; }
+@keyframes sk-sweep { to { transform: translateX(100%); } }
+/* A still placeholder is better than a moving one for anyone who asked the
+   OS to calm animations down. */
+@media (prefers-reduced-motion: reduce) {
+  .sk::after { animation: none; }
+}
+
+/* ---------- Toasts ---------- */
+.toasts {
+  position: fixed; right: 20px; bottom: 20px; z-index: 50;
+  display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 40px));
+}
+.toast {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--surface-2); border: 1px solid var(--border); border-left-width: 3px;
+  border-radius: 8px; padding: 11px 12px;
+  font-size: var(--fs-sm); color: var(--ink-2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.toast.success { border-left-color: var(--good); }
+.toast.error { border-left-color: var(--critical); color: var(--critical-ink); }
+.toast span { flex: 1; }
+.toast button {
+  background: none; border: 0; color: var(--muted); cursor: pointer;
+  font-size: var(--fs-lg); line-height: 1; padding: 0 2px;
+}
+.toast button:hover { color: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: toast-in 0.2s var(--ease, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+}
+
+/* Secondary sidebar actions: help, docs and the way out. Same shape as the
+   nav links so the column reads as one list, muted so they never compete
+   with the pages above. */
+.side-aux { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-top: 12px; }
+.side-aux a, .side-aux button {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 7px 10px; border: 0; border-radius: 7px;
+  background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm);
+  text-align: left; cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.side-aux a:hover, .side-aux button:hover { background: rgba(255, 255, 255, 0.05); color: var(--ink); text-decoration: none; }
+
+/* Filter + pager for long admin tables. */
+.filter-input {
+  background: var(--page); border: 1px solid var(--border); border-radius: 7px;
+  padding: 7px 10px; color: var(--ink); font: inherit; font-size: var(--fs-sm);
+  min-width: 240px; transition: border-color 0.15s;
+}
+.filter-input:focus { border-color: var(--accent); outline: none; }
+.pager {
+  display: flex; align-items: center; gap: 12px; margin-top: 12px;
+  font-size: var(--fs-xs); color: var(--muted);
+}
+.badge-now {
+  margin-left: 8px; font-size: var(--fs-3xs); text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--accent); border: 1px solid rgb(var(--accent-rgb) / 0.4); border-radius: 4px; padding: 1px 5px;
+}
+
+/* ---------- Confirming a destructive action ---------- */
+/* Replaces window.confirm, which showed up wearing the browser's frame and
+   "app.kostlens.com says", right at the moment of deleting a key. */
+.confirm {
+  background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 12px;
+  padding: 22px; max-width: min(420px, calc(100vw - 32px));
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+}
+.confirm::backdrop { background: rgba(0, 0, 0, 0.6); }
+.confirm h3 { font-size: var(--fs-lg); margin: 0 0 8px; }
+.confirm p { font-size: var(--fs-sm); color: var(--ink-2); margin: 0 0 18px; line-height: 1.55; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+/* PromptDialog reuses the same box; only it has a field. The margin below the <p>
+   already exists, so the field only needs its own. */
+.confirm input { width: 100%; margin-bottom: 18px; }
+
+/* "Type <b>project-name</b> to confirm": the word to be typed steps out of the prose
+   and becomes an instruction. The <b> in mono at full text colour is the contrast that
+   says "this, exactly like this"; in the middle of a grey paragraph it slipped past and
+   people typed something else.
+
+   `user-select: none` is deliberate. The lock exists to force people to read WHICH
+   project is being deleted; being able to select and paste reduces it to an "are you
+   sure?" with extra steps. The friction is the typing, not the finding. */
+.confirm-type {
+  font-size: var(--fs-sm); color: var(--muted);
+  margin: -8px 0 12px; user-select: none;
+}
+.confirm-type b {
+  font-family: var(--mono); font-size: var(--fs-xs); font-weight: 600;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 5px; padding: 2px 6px; margin: 0 2px;
+}
+/* A row that still matters as a record but not as an action: a revoked key, a removed
+   connection. It stays readable and gets out of the way. */
+.row-dim td { opacity: 0.45; }
+
+/* ---------- Semantic utilities ---------- */
+/* These existed as style={{ color: "var(--ink-2)" }} repeated 25 times across the
+   screens. The value was always right, since it is the same variable, but scattered
+   like that it does not follow a change to the design system: changing the secondary
+   text tone would mean hunting down 25 places and missing one.
+   Only what REPEATS became a class. Styles computed at runtime (a chart series' colour,
+   a tooltip's position, a bar's width) stay inline, because they are data rather than a
+   design decision. */
+.t-dim { color: var(--ink-2); }
+.t-muted { color: var(--muted); }
+/* Spend going UP is bad news and spend going DOWN is good news, which is the
+   opposite of the stock-ticker instinct green-up / red-down. The colours follow
+   the MEANING for this product, not the shape of the arrow: this is a bill.
+   Amber rather than the full critical red, because more spend than last month
+   is worth looking at and is not, on its own, a failure. */
+.t-worse { color: var(--warning); }
+.t-better { color: var(--good); }
+/* Numbers and dates must not break mid-value inside the table. */
+.nowrap { white-space: nowrap; }
+/* A group of controls in a card's header (tabs plus button plus search). */
+.head-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* The plan footer in the sidebar: it became a link to the subscription screen, which
+   was the only path to subscribing and was hidden inside Settings. */
+a.side-foot { display: block; text-decoration: none; border-radius: 8px; padding: 12px 8px 10px; }
+a.side-foot:hover { background: rgba(255, 255, 255, 0.04); }
+a.side-foot:hover .upsell { color: var(--ink); }
+.plan-sub { font-size: var(--fs-3xs); color: var(--muted); }
+.plan-bar { height: 3px; border-radius: 2px; background: var(--grid); margin-top: 6px; overflow: hidden; }
+.plan-bar i { display: block; height: 100%; background: var(--accent); }
+.upsell { color: var(--accent); font-weight: 600; }
+
+/* Signup sparkline on the admin screen. Thirty bars that must stay readable when
+   every one of them is zero, hence the 2px floor: an empty row of stubs reads as
+   "measured, nothing happened", while no row at all reads as "broken". */
+.spark { display: flex; align-items: flex-end; gap: 3px; height: 64px; margin-top: 12px; }
+.spark-bar { flex: 1; background: var(--accent); border-radius: 2px 2px 0 0; min-height: 2px; }

@@ -1,0 +1,1 @@
+ALTER TABLE "events" ALTER COLUMN "api_key_id" DROP NOT NULL;

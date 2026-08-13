@@ -1,0 +1,1 @@
+ALTER TABLE "usage_daily" ADD COLUMN "unpriced_events" bigint DEFAULT 0 NOT NULL;

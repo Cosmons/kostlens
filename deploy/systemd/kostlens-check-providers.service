@@ -1,0 +1,28 @@
+[Unit]
+# Calls the four vendor usage APIs with a deliberately invalid key and checks
+# that each one answers 401 or 403.
+#
+# It exists because every OTHER test of these connectors injects a fake `fetch`.
+# All of them would keep passing if OpenAI moved the endpoint, Anthropic renamed
+# a header or Cursor changed how it wants the admin key presented. The first
+# person to find out would be a paying customer pasting a good key and being
+# told it is bad.
+#
+# A refusal is the healthy answer: it proves the host resolves, the path still
+# exists and the vendor understood the request well enough to reject the
+# CREDENTIAL rather than the shape. A 400 or a 404 would be our bug, and the
+# test fails on both.
+#
+# OnFailure sends the mail. Nothing is sent when it passes, which is the point:
+# a weekly "everything is fine" trains people to ignore the one that is not.
+Description=KostLens - checks the provider usage APIs still answer as expected
+After=network.target
+OnFailure=kostlens-notify@%n.service
+
+[Service]
+Type=oneshot
+User=kostlens
+WorkingDirectory=/opt/kostlens/app
+Environment=LIVE_PROVIDERS=1
+Environment=COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+ExecStart=/usr/bin/yarn workspace @kostlens/connectors test

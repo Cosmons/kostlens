@@ -1,0 +1,14 @@
+[Unit]
+Description=KostLens Jobs (alerts/budgets/reports - run-once)
+After=network.target postgresql.service
+# run-once exits with a code != 0 when any step fails (run.ts) - the unit turns
+# "failed" and the alert fires. This is what was missing: a stalled alerting
+# pass was the quietest failure of them all.
+OnFailure=kostlens-notify@%n.service
+
+[Service]
+Type=oneshot
+User=kostlens
+WorkingDirectory=/opt/kostlens/app
+EnvironmentFile=/etc/kostlens/jobs.env
+ExecStart=/usr/bin/yarn workspace @kostlens/jobs run-once

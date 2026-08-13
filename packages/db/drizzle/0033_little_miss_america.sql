@@ -1,0 +1,1 @@
+ALTER TABLE "model_prices" ADD COLUMN "reasoning_per_mtok" numeric(12, 6);

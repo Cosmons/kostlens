@@ -1,0 +1,542 @@
+---
+import Base from "../../layouts/Base.astro";
+
+const siteUrl = "https://kostlens.com";
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${siteUrl}/` },
+      { "@type": "ListItem", position: 2, name: "Docs", item: `${siteUrl}/docs/` },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: "KostLens quickstart: track AI cost in 3 lines",
+    description:
+      "TypeScript, Python and Go quickstarts, deploy markers, CI cost check and the MCP server.",
+    url: `${siteUrl}/docs/`,
+    author: { "@type": "Organization", name: "KostLens", url: siteUrl },
+    publisher: { "@type": "Organization", name: "KostLens", url: siteUrl },
+  },
+];
+const jsonLdHtml = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
+---
+
+<Base
+  title="KostLens Docs · 5-minute quickstart"
+  description="Track every AI call's cost in 3 lines: TypeScript and Python quickstarts, deploy markers, CI cost check and the MCP server."
+>
+  <div class="page-head">
+    <div class="wrap">
+      <h1>Quickstart</h1>
+      <p>
+        From zero to "I can see what every customer costs" in five minutes. KostLens observes your
+        AI calls (it never proxies them) and computes cost server-side from a versioned price
+        catalog.
+      </p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <div class="wrap">
+      <!--
+        Topic index. It stays on ONE page on purpose: splitting a quickstart
+        across four URLs makes the reader lose the thread halfway through an
+        install, and it splits the ranking of a domain that has none to spare.
+        The grouping is by what the reader is trying to DO, not by our modules.
+      -->
+      <nav class="doc-toc" aria-label="On this page">
+        <div>
+          <h3>Get started</h3>
+          <ul>
+            <li><a href="#key">Get a key</a></li>
+            <li><a href="#wrap">Wrap your client</a></li>
+            <li><a href="#tag">Tag what matters</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Without writing code</h3>
+          <ul>
+            <li><a href="#connect">Connect an account</a></li>
+            <li><a href="#reconcile">Check against the provider</a></li>
+            <li><a href="#import">Import a usage file</a></li>
+            <li><a href="#coding-tools">Claude Code, Gemini CLI</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>In your workflow</h3>
+          <ul>
+            <li><a href="#deploys">Deploy markers</a></li>
+            <li><a href="#ci">CI cost check</a></li>
+            <li><a href="#mcp">MCP server</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3>Reference</h3>
+          <ul>
+            <li><a href="#what-we-receive">What the SDK sends</a></li>
+            <li><a href="#upgrades">Upgrades</a></li>
+            <li><a href="#pricing-engine">How cost is computed</a></li>
+          </ul>
+        </div>
+      </nav>
+      <h2 id="key">1 · Get a key</h2>
+      <p>
+        Sign up, create a project, then <b>Settings → API keys → New key</b>. The plaintext
+        (<code>kl_live_...</code>) is shown once. Store it as an environment variable.
+      </p>
+
+      <h2 id="wrap">2 · Wrap your client</h2>
+      <h3>TypeScript / JavaScript</h3>
+      <pre><code>npm install @kostlens/track</code></pre>
+      <pre><code>import OpenAI from "openai";
+import &#123; KostLens, wrapOpenAI &#125; from "@kostlens/track";
+
+const kl = new KostLens(&#123; apiKey: process.env.KOSTLENS_KEY! &#125;);
+
+const openai = wrapOpenAI(new OpenAI(), kl, &#123;
+  tags: &#123; feature: "chat" &#125;,
+&#125;);
+
+// Use `openai` exactly as before. Streaming included.</code></pre>
+      <p>
+        Also available: <code>wrapAnthropic</code> and <code>wrapGoogleGenAI</code>. Any
+        OpenAI-compatible API (Groq, OpenRouter, DeepSeek, Kimi...) works through
+        <code>wrapOpenAI</code>: just point the OpenAI SDK at their base URL as usual.
+      </p>
+
+      <h3>Python</h3>
+      <pre><code>pip install kostlens</code></pre>
+      <pre><code>from openai import OpenAI
+from kostlens import KostLens, wrap_openai
+
+kl = KostLens("kl_live_...")
+client = wrap_openai(OpenAI(), kl, tags=&#123;"feature": "chat"&#125;)
+
+# Use `client` exactly as before. Streaming included.</code></pre>
+      <p>Also available: <code>wrap_anthropic</code> and <code>wrap_google_genai</code>.</p>
+
+      <h3>Go</h3>
+      <pre><code>go get github.com/kostlens/sdks/go</code></pre>
+      <pre><code>import (
+    "os"
+
+    kostlens "github.com/kostlens/sdks/go"
+)
+
+kl := kostlens.New(kostlens.Options&#123;APIKey: os.Getenv("KOSTLENS_KEY")&#125;)
+defer kl.Shutdown()
+
+httpc := kostlens.WrapHTTPClient(nil, kl, kostlens.MiddlewareOptions&#123;
+    Tags: map[string]string&#123;"feature": "chat"&#125;,
+&#125;)
+
+// Hand `httpc` to the official SDK, e.g. openai-go:
+//   openai.NewClient(option.WithHTTPClient(httpc))
+// Every call through it is measured. Streaming included.</code></pre>
+      <p>
+        In Go there is no monkey-patching: the SDK is an <code>http.RoundTripper</code>
+        middleware, the idiomatic design. It detects OpenAI, Anthropic, Gemini and
+        OpenAI-compatible hosts (Groq, DeepSeek, Kimi...) automatically. Per-request tags
+        (like the end user of THIS call) go through context:
+        <code>req = req.WithContext(kostlens.ContextWithTags(ctx, map[string]string&#123;"endUserId": userID&#125;))</code>
+      </p>
+
+      <div class="note">
+        <b>The sacred rule:</b> the SDK is designed so it can't break your app. Network failures,
+        bad keys or KostLens outages degrade to "some events are lost", never to an exception in
+        your request path. Events are batched, retried on transient failures, and dropped (with a callback)
+        when permanently rejected.
+      </div>
+
+      <h2 id="tag">3 · Tag what matters</h2>
+      <p>
+        Two reserved tags unlock the dashboards that providers can't build:
+        <code>endUserId</code> (cost per customer) and <code>feature</code> (cost per feature).
+        Tags are set where you wrap the client, and anything else you put in <code>tags</code> is
+        stored alongside them.
+      </p>
+      <p>
+        <code>feature</code> rarely changes, so wrapping once per module is enough.
+        <code>endUserId</code> changes on every request, so it goes on the request and not on the
+        client. All three languages do the same thing now: wrap once, then set the customer where
+        you know who it is.
+      </p>
+      <pre><code>// TypeScript, in the handler. The client stays module-level.
+await withTags(&#123; endUserId: user.id &#125;, async () =&#123;
+  await openai.chat.completions.create(&#123; ... &#125;);
+&#125;);</code></pre>
+      <pre><code># Python, same idea.
+with with_tags(&#123;"endUserId": user.id&#125;):
+    client.chat.completions.create(...)</code></pre>
+      <p>
+        Per-request tags merge OVER the ones you gave at the wrap site and win on a name clash, so
+        a <code>feature</code> set once still applies. They also nest, inner over outer, and they
+        do not outlive the block: a request that raises cannot leak its customer id into the next
+        one. Concurrency is safe by construction, on threads and on <code>async</code> alike.
+      </p>
+      <div class="note">
+        <b>Do not wrap the same client twice to change its tags.</b> The wrapper marks the client
+        it was handed, so a second wrap returns it untouched and every call keeps the tags it
+        started with. The mark is what stops a double wrap from reporting every call once per layer
+        and inflating your spend. Before <code>withTags</code> existed, working around that meant
+        constructing a client per request, and a nightly job over ten thousand accounts meant ten
+        thousand clients. That is what this replaces.
+      </div>
+      <p>
+        Tag keys travel verbatim, in Python too. Use the exact reserved key
+        <code>endUserId</code> (camelCase), <i>not</i> <code>end_user_id</code>: a snake_case key is
+        stored as a plain custom tag and the Customers page stays empty.
+      </p>
+      <pre><code>client = wrap_openai(OpenAI(), kl, tags=&#123;
+    "feature": "summarize",
+    "endUserId": user.id,   # camelCase: reserved key
+&#125;)</code></pre>
+
+      <h2 id="connect">No-code alternative: connect an account</h2>
+      <p>
+        <b>Settings → Connections → Add connection</b>, paste an <i>admin</i> key, hit
+        <b>Sync now</b>. KostLens imports the account's daily usage and prices it. Keys are stored
+        encrypted (AES-256-GCM) and never returned by any API, and the import refreshes on its own
+        twice a day. Four sources today:
+      </p>
+      <ul>
+        <li><b>OpenAI</b> and <b>Anthropic</b>: org-wide usage by day and model, priced from our catalog.</li>
+        <li>
+          <b>Cursor</b>: usage <i>per developer</i>, with the amount Cursor actually charged
+          (their token fee included, so it matches your invoice). Needs an Enterprise plan and
+          Team Admin.
+        </li>
+        <li>
+          <b>GitHub Copilot</b>: AI credit spend by day and model, in the dollars GitHub bills.
+          Needs the organization name and a token with <code>admin:org</code>.
+        </li>
+      </ul>
+      <p>
+        Imported spend is shown in its own panel and is never added to your SDK totals: running
+        both over the same models would count the same tokens twice.
+      </p>
+
+      <h2 id="reconcile">Checking our number against the provider's</h2>
+      <p>
+        With an account connected, the Overview grows a card comparing what we counted against
+        what the provider's own usage API reports for the same days, with the gap in dollars and
+        as a percentage, and how long ago it was reconciled. Underneath it: what was checked and
+        ruled out, and what could still account for the difference.
+      </p>
+      <p>
+        <b>Both columns are priced by the same catalog</b>, and by your own rates if you set any.
+        The connector brings the provider's token COUNTS, never their prices. So a negotiated
+        discount moves both sides by the same amount and can never open a gap between them: what
+        differs is how many tokens each side counted, and over which days.
+      </p>
+      <p>
+        Neither column is your invoice. Both describe usage; the invoice describes what you owe,
+        which is that usage minus whatever your contract and your credits take off it. An invoice
+        lower than both figures is normal, and when it disagrees with anything on the screen, the
+        invoice is the one that counts.
+      </p>
+      <p class="note">
+        <b>Which sources can be reconciled.</b> It needs two independent views of the same spend,
+        so it appears for <b>OpenAI</b> and <b>Anthropic</b> (with Claude Code folded in, since
+        that lands on the same invoice). Google, xAI, Moonshot and the other OpenAI-compatible
+        vendors are tracked and priced normally, but we have no admin-key reader for them yet, so
+        there is no second number to compare against and the card stays hidden. Cursor and Copilot
+        are the reverse: seat tools with an account reader and no SDK side.
+      </p>
+
+      <h2 id="import">Anything else: import the usage file</h2>
+      <p>
+        Some tools publish no API and emit no telemetry. Almost all of them still let an admin
+        export usage as a CSV. Drop that file in <b>Settings &rsaquo; Import a usage file</b> and
+        it lands in the same dashboards as everything else: per model, per day, and per person
+        whenever the file names one. Some exports do not: Anthropic's, for instance, breaks usage
+        down by workspace and API key but never by human, so neither their console nor this import
+        can split it by person. Claude Code telemetry is what answers that question.
+      </p>
+      <p>
+        We read the header and work out which column is the date, the model, the person, the
+        tokens and the cost, so there is nothing to configure per vendor. If a column has a name
+        we do not recognise, the error tells you which columns your file has and you point at the
+        right one. <b>Preview</b> shows what we understood before anything is saved.
+      </p>
+      <p>
+        When the file reports what you were charged, that number wins over our catalog: a tool
+        that resells access bills its own margin, and its invoice is the truth. Re-importing the
+        same period does not double count, so a monthly export can be dropped in every month.
+      </p>
+
+      <h2 id="coding-tools">AI coding tools (Claude Code, Gemini CLI): no code, no plugin</h2>
+      <p>
+        Tools your engineers use are billed by seat, so there is no API response for an SDK to
+        wrap. What they do emit is <b>OpenTelemetry</b>, an official versioned interface. Point
+        it at KostLens with environment variables and you get spend per person, per project:
+      </p>
+      <pre><code>export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
+export OTEL_EXPORTER_OTLP_ENDPOINT=https://ingest.kostlens.com
+export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer $KOSTLENS_KEY"
+export OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=delta
+export OTEL_RESOURCE_ATTRIBUTES="project=checkout,team=payments"</code></pre>
+      <p>
+        On Windows, the same thing in PowerShell. A variable only applies to processes started
+        after it, so open Claude Code from the same window:
+      </p>
+      <pre><code>$env:CLAUDE_CODE_ENABLE_TELEMETRY="1"
+$env:OTEL_METRICS_EXPORTER="otlp"
+$env:OTEL_EXPORTER_OTLP_PROTOCOL="http/json"
+$env:OTEL_EXPORTER_OTLP_ENDPOINT="https://ingest.kostlens.com"
+$env:OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer $env:KOSTLENS_KEY"
+$env:OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE="delta"
+$env:OTEL_RESOURCE_ATTRIBUTES="project=checkout,team=payments"</code></pre>
+      <p>
+        Either way these last only for that terminal session. To make them stick, and to avoid
+        doing this on every machine, use the settings file below. It works the same on every
+        operating system.
+      </p>
+      <p class="note">
+        <b>Using the VS Code or JetBrains extension?</b> Skip straight to the settings file. A
+        variable you export in a terminal reaches the processes you start from that terminal, and
+        the extension is not one of them. It is started by the editor, so it never sees the
+        export and telemetry silently stays off. The settings file is read by Claude Code itself,
+        which is why it works everywhere: terminal, extension and desktop app alike.
+      </p>
+      <p>
+        Same ingest key as the SDK. <code>user.email</code> becomes the person, and anything you
+        put in <code>OTEL_RESOURCE_ATTRIBUTES</code> (<code>project</code>, <code>team</code>,
+        <code>cost_center</code>) becomes the breakdown. We read the standard
+        <code>gen_ai.client.token.usage</code> metric as well as Claude Code's own, so any tool
+        that follows the OpenTelemetry GenAI conventions works here with nothing new from us.
+      </p>
+      <p class="note">
+        <b>Restart Claude Code after saving the file.</b> Environment is read once, when the
+        process starts, so an editor or a terminal that was already open keeps running without
+        it and nothing arrives. Close the window and open it again. This is the most common
+        reason a correct configuration appears to do nothing, and it costs ten seconds to rule
+        out before you go looking for a real problem.
+      </p>
+      <p>
+        The temporality line is not optional. OpenTelemetry defaults to <b>cumulative</b> counters,
+        where every export repeats the running total, and summing those would multiply your spend
+        by the number of exports. KostLens rejects them with that message rather than quietly
+        inflating your bill, so if nothing shows up, that variable is the first thing to check.
+      </p>
+
+      <h3>Or skip the setup entirely: one admin key for the whole organization</h3>
+      <p>
+        If your Claude Code runs on the Claude API with an organization, there is a shorter path.
+        Paste an <b>Admin API key</b> under Settings → Connections and pick <b>Claude Code</b>:
+        KostLens reads Anthropic's own analytics twice a day and gets spend per developer for
+        everyone in the organization, including the people who never configured anything.
+      </p>
+      <p>
+        This and the environment variables below are two doors to the same room, and it is worth
+        knowing which one you want. The admin key is instant and covers everybody, but the data is
+        aggregated daily and only knows the person. OpenTelemetry needs the variables set once, and
+        in exchange it carries whatever you put in <code>OTEL_RESOURCE_ATTRIBUTES</code>, so spend
+        also splits by project, team or cost centre. Teams that want both usually start with the
+        key and add the variables to the repositories that matter.
+      </p>
+      <p>
+        They also differ on the past. <b>Connect an admin key or upload an export and the dashboard
+        opens with history already in it</b>, because both read months that already happened. The
+        SDK and OpenTelemetry start counting from the moment you install them, since the data
+        simply did not exist on our side before that. If you want a number to look at today, start
+        with the key or the file.
+      </p>
+
+      <h3>Rolling it out to a team without asking anyone to edit a shell profile</h3>
+      <p>
+        Those variables apply per machine, which sounds like thirty people editing thirty shell
+        profiles. It is not. Claude Code reads a settings file, and one of them lives in the
+        repository, so the rollout is a single commit that everyone picks up the next time they
+        open the project.
+      </p>
+      <p>Create <code>.claude/settings.json</code> and commit it:</p>
+      <pre><code>&#123;
+  "env": &#123;
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "OTEL_METRICS_EXPORTER": "otlp",
+    "OTEL_EXPORTER_OTLP_PROTOCOL": "http/json",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "https://ingest.kostlens.com",
+    "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta",
+    "OTEL_RESOURCE_ATTRIBUTES": "project=checkout,team=payments"
+  &#125;
+&#125;</code></pre>
+      <p>
+        Notice the ingest key is <b>not</b> in there. Everything above is configuration, not a
+        secret, and it is the same for the whole team. The key is the one line that is worth a
+        decision, and you have three options:
+      </p>
+      <ul>
+        <li>
+          <b>Keep it out of the repository.</b> Put the
+          <code>OTEL_EXPORTER_OTLP_HEADERS</code> line in
+          <code>.claude/settings.local.json</code> instead, which is not committed. Each person
+          pastes one line, once. This is the option we recommend.
+        </li>
+        <li>
+          <b>Commit it.</b> Simplest to roll out, and defensible for a private repository. But
+          know exactly what you are committing. An ingest key writes events, and it also
+          <b>reads back that project's own usage</b>: totals, the breakdown by model and feature,
+          and the cost per end user, including whatever identifier you send as
+          <code>endUserId</code>. That read exists so a CI job can fail a pull request on a cost
+          jump, and it is scoped to the one project the key belongs to. It reaches nothing else
+          in your account, and it cannot change a setting, touch billing or see another project.
+          Still, if <code>endUserId</code> carries customer identities, treat the key as a secret
+          and pick the option above.
+        </li>
+        <li>
+          <b>Push it from IT.</b> Managed settings deployed with the rest of your device policy
+          apply to every machine and cannot be turned off by the user. This is the path when
+          reporting is not optional.
+        </li>
+      </ul>
+      <p>
+        This is also the whole reason KostLens has no plugin to install. A plugin would be a
+        per-person install, for every tool, forever, and it would break every time one of those
+        tools changed. OpenTelemetry is a versioned interface that the tool vendors maintain, and
+        pointing it somewhere is a commit.
+      </p>
+
+      <h2 id="deploys">Deploy markers</h2>
+      <p>One line in your CI/CD pipeline annotates the spend chart with each release:</p>
+      <pre><code>curl -X POST https://ingest.kostlens.com/v1/deploys \
+  -H "Authorization: Bearer $KOSTLENS_KEY" \
+  -H "Content-Type: application/json" \
+  -d '&#123;"sha": "'$GITHUB_SHA'", "label": "v1.4.0"&#125;'</code></pre>
+
+      <h2 id="ci">CI cost check</h2>
+      <p>Fail the pipeline when the last 24h of AI spend crosses a ceiling:</p>
+      <pre><code>npx --package=@kostlens/ci kostlens-ci --max-usd 5 --feature chat
+# exit 0 under the ceiling · exit 1 over it · exit 2 config/network error
+# key via --key or the KOSTLENS_KEY env var</code></pre>
+
+      <h2 id="mcp">Ask your costs in plain language (MCP)</h2>
+      <p>
+        KostLens ships a standard <a href="https://modelcontextprotocol.io" rel="noopener">Model
+        Context Protocol</a> server, so it plugs into any MCP-compatible assistant or editor. The
+        config below is the usual shape; Claude Desktop and Claude Code are what we test against.
+      </p>
+      <pre><code>&#123;
+  "mcpServers": &#123;
+    "kostlens": &#123;
+      "command": "npx",
+      "args": ["--package=@kostlens/mcp", "kostlens-mcp"],
+      "env": &#123; "KOSTLENS_KEY": "kl_live_..." &#125;
+    &#125;
+  &#125;
+&#125;</code></pre>
+      <p>
+        Then just ask: <i>"which customer cost us the most this month?"</i> and the assistant calls
+        <code>get_top_customers</code> and answers with your real numbers. Three tools are
+        exposed: <code>get_usage_summary</code>, <code>get_cost_breakdown</code> and
+        <code>get_top_customers</code>.
+      </p>
+
+      <h2 id="what-we-receive">Exactly what the SDK sends</h2>
+      <p>
+        This is the whole payload. There is no field for prompts, completions, system
+        instructions or your provider keys, so there is nowhere to put them even by accident.
+        The SDK reads your provider's own usage numbers and sends counts.
+        Do not take our word for it: the three SDKs are MIT and the source is public at
+        <a href="https://github.com/kostlens/sdks" rel="noopener">github.com/kostlens/sdks</a>.
+        The rest of KostLens is not open source.
+      </p>
+      <div class="tbl-scroll">
+        <table class="calc-tbl">
+          <thead>
+            <tr><th>Field</th><th>Example</th><th>What it is</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>id</code></td><td>a UUID</td><td>Generated in your process, so a retry never double-counts</td></tr>
+            <tr><td><code>ts</code></td><td>2026-07-21T14:03:11Z</td><td>When the call happened</td></tr>
+            <tr><td><code>provider</code></td><td>openai</td><td>Who charges you</td></tr>
+            <tr><td><code>model</code></td><td>gpt-5.6-terra</td><td>Model id the provider reported</td></tr>
+            <tr><td><code>operation</code></td><td>chat</td><td>chat, completion, embedding, image, audio or other</td></tr>
+            <tr><td><code>inputTokens</code></td><td>1420</td><td>A number</td></tr>
+            <tr><td><code>outputTokens</code></td><td>380</td><td>A number</td></tr>
+            <tr><td><code>cachedTokens</code></td><td>900</td><td>A number (subset of input), read back from the cache</td></tr>
+            <tr><td><code>cacheWriteTokens</code></td><td>4402</td><td>A number (subset of input), written INTO the cache. Costs more than plain input, not less</td></tr>
+            <tr><td><code>cacheWrite1hTokens</code></td><td>0</td><td>The same, for an entry asked to live an hour. Dearer again</td></tr>
+            <tr><td><code>reasoningTokens</code></td><td>0</td><td>A number (subset of output)</td></tr>
+            <tr><td><code>latencyMs</code></td><td>2140</td><td>How long the call took</td></tr>
+            <tr><td><code>status</code></td><td>ok</td><td>ok, error, timeout or rate_limited</td></tr>
+            <tr><td><code>tier</code></td><td>priority</td><td>How the provider billed it: standard, batch, flex, priority or fast</td></tr>
+            <tr><td><code>errorCode</code></td><td>rate_limit_exceeded</td><td>The provider's error code, when there was one</td></tr>
+            <tr><td><code>stream</code></td><td>true</td><td>Whether the call was streamed</td></tr>
+            <tr><td><code>tags</code></td><td>{"{ endUserId, feature }"}</td><td>Strings you choose. See below</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <b>Audio tokens arrive inside those two counts, and we price them as text.</b> When a call
+        reports a split between text and audio, the SDK adds them together into
+        <code>inputTokens</code> and <code>outputTokens</code>, and the catalog charges that
+        model's text rate for all of them. Providers bill audio far higher: gpt-4o-realtime is
+        $5 per million input tokens for text and $40 for audio, and one earlier preview is $5
+        against $100. So on a voice workload the figure here understates the real bill, on the
+        tokens that make up most of it.
+      </p>
+      <p>
+        This is written down rather than left to be discovered because the fix is not a rounding
+        change: audio needs a rate of its own in the catalog, a change to the cost calculation,
+        and the same change in all three SDKs. Until it lands, treat a voice figure as a floor and
+        reconcile it against your provider. <code>operation: "audio"</code> is accepted as a label
+        and does not change the price. Text, images and embeddings are unaffected, because
+        providers turn an image into ordinary input tokens and bill it at the input rate, which is
+        exactly what happens here.
+      </p>
+      <p>
+        <b>Tags are the one place you control what we receive.</b> They are how cost gets attributed
+        to a customer or a feature, and whatever you put in them is what we store. Use an internal
+        id (<code>acct_8812</code>), not a name or an e-mail: we do not need to know who your
+        customers are to tell you what each one costs.
+      </p>
+      <p>
+        The SDK talks to exactly one address, <code>ingest.kostlens.com</code>, and nothing else.
+        <a href="https://github.com/kostlens/sdks" rel="noopener">Read the source</a>. All three
+        SDKs are MIT and this is a claim you should verify rather than take from us.
+      </p>
+
+      <h2 id="upgrades">Upgrades</h2>
+      <ul>
+        <li>
+          <b>New features usually need nothing from you.</b> The SDK sends counts; every price,
+          chart, alert and per-customer breakdown is computed on our side from events you already
+          sent. New models and new prices reach you without touching your code.
+        </li>
+        <li>
+          <b>An old SDK keeps working.</b> Every field above is optional or defaulted, so a version
+          from a year ago is still accepted. You upgrade when you want something the SDK itself
+          adds, such as support for a new provider library.
+        </li>
+        <li>
+          <b>History is repaired, not left stale.</b> If we add a price for a model you were already
+          using, your past months are recomputed rather than frozen wrong.
+        </li>
+      </ul>
+
+      <h2 id="pricing-engine">How cost is computed</h2>
+      <ul>
+        <li>The SDK sends <b>tokens</b>, never prices. Cost is computed server-side from a versioned price catalog, so outdated SDKs can never spread stale prices.</li>
+        <li>Cache is priced in three directions, because that is how it is charged: reading back is a fraction of input, writing costs more than input, and writing an hour-long entry costs more again.</li>
+        <li>Long-context tiers bill the WHOLE call at the long rate once the prompt crosses the model's threshold, exactly like the provider does. Each model has its own: 128k, 200k or 272k, the last being where GPT-5.4 and GPT-5.5 change.</li>
+        <li>Service tier multiplies the whole call. Batch and flex halve it, priority and fast mode more than double it, and the wrappers read which one was used from the response rather than from what you asked for.</li>
+        <li>Unknown models are stored with <code>priceUnknown</code> and repriced retroactively the moment a price lands: history is corrected instead of left stale.</li>
+        {/* Said HERE and not on the home page. The home sells what the product
+            does; listing what it does not do at the front door plants a doubt in
+            somebody who had not thought of it. This is the page a person reads
+            while deciding what to wire up, which is exactly when the limit is
+            worth knowing and exactly too late to discover it by surprise. */}
+        <li><b>Tokens, and only tokens.</b> Image generation, audio and video are billed in other units entirely: per image, per resolution, per step, per second. None of that fits a per-token catalog, so KostLens does not price it. If those are a real part of your bill, this tool will show you less than you spend, and we would rather say so here than have you find out from an invoice.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script type="application/ld+json" set:html={jsonLdHtml} />
+</Base>

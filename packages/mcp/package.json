@@ -1,0 +1,55 @@
+{
+  "name": "@kostlens/mcp",
+  "version": "0.1.1",
+  "description": "MCP server for KostLens - ask \"which customer costs us the most?\" from any MCP-compatible assistant or editor. Tools: usage summary, cost breakdown, top customers.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "kostlens-mcp": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kostlens/sdks.git",
+    "directory": "typescript-mcp"
+  },
+  "homepage": "https://kostlens.com",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "claude",
+    "llm",
+    "ai-cost",
+    "llm-cost",
+    "observability"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "yarn build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.0.17"
+  },
+  "bugs": {
+    "url": "https://github.com/kostlens/sdks/issues"
+  }
+}

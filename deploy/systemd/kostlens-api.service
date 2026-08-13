@@ -1,0 +1,25 @@
+[Unit]
+Description=KostLens API (dashboard/auth/billing)
+After=network.target postgresql.service
+Wants=postgresql.service
+# Restart=always brings the API back on its own, but it also masks a crash LOOP
+# that never ends, and then OnFailure never fires. With the limit, 5 crashes in
+# 5 minutes make systemd give up and mark the unit "failed", which is what
+# triggers the alert.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+OnFailure=kostlens-notify@%n.service
+
+[Service]
+Type=simple
+User=kostlens
+WorkingDirectory=/opt/kostlens/app
+EnvironmentFile=/etc/kostlens/api.env
+ExecStart=/usr/bin/yarn workspace @kostlens/api start
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

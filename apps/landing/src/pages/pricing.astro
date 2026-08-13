@@ -1,0 +1,321 @@
+---
+import Base from "../layouts/Base.astro";
+import { PLANS } from "@kostlens/shared";
+
+/**
+ * The pricing page proper, as opposed to the `#pricing` anchor on the home.
+ *
+ * An anchor cannot be the destination of a link somebody shares, cannot rank on
+ * its own, and cannot be the landing page of an ad. This is also the only place
+ * with room for the whole comparison, which does not fit in a home section.
+ *
+ * WHAT THIS PAGE DELIBERATELY DOES NOT DO: name a competitor. A table listing
+ * four alternatives teaches a first-time visitor that four alternatives exist,
+ * which is free advertising paid for by the company with no brand yet. The
+ * comparison here is against the provider's own console, which is what the
+ * reader is actually using today.
+ */
+
+const plans = [
+  {
+    key: "free",
+    plan: PLANS.free,
+    for: "For side projects and proofs of concept",
+    price: "$0",
+    per: "",
+    cap: "1 person · 1 project",
+    cta: "Start free",
+    hot: false,
+    lines: [
+      "Every screen, every SDK, every alert",
+      "Cost per customer and per feature",
+      "Budgets and anomaly alerts",
+      "Deploy markers, CI check, MCP server",
+      `${PLANS.free.retentionDays} days of history`,
+    ],
+  },
+  {
+    key: "pro",
+    plan: PLANS.pro,
+    for: "For products with AI in production",
+    price: "$49",
+    per: "/mo",
+    cap: "Unlimited people · unlimited projects",
+    cta: "Get Pro",
+    hot: true,
+    lines: [
+      "Everything in Free, nothing removed",
+      "Your whole team, at no cost per seat",
+      `${PLANS.pro.retentionDays} days of history`,
+      "Activity log: who changed rates, budgets and keys",
+    ],
+  },
+  {
+    key: "scale",
+    plan: PLANS.scale,
+    /**
+     * "For platforms with serious volume" described the LIMITS, which is the
+     * one thing about this plan nobody buys on: an account near the event
+     * ceiling is already paying and already knows. What a person opening this
+     * page is deciding is whether they need thirteen months, and the reason
+     * anybody needs thirteen months is that they report the figure to somebody
+     * who signs it.
+     *
+     * Every line below has to survive the same rule the comparison table
+     * survives: it is Scale only if the OTHER plans genuinely do not have it.
+     * Reconciliation itself is on every plan, so it is not claimed here. What
+     * Scale actually buys is the WINDOW those months are read through: 90 days
+     * shows the last quarter of closed months, 395 shows the fiscal year.
+     */
+    for: "For the team that signs the month off",
+    price: "$249",
+    per: "/mo",
+    cap: "Unlimited people · unlimited projects",
+    cta: "Get Scale",
+    hot: false,
+    lines: [
+      "Everything in Pro",
+      `${PLANS.scale.retentionDays} days (13 months) of history, events and activity log`,
+      "A full year of closed months to reconcile and sign off, not just the last quarter",
+      "Every screen reaches the same month last year",
+      "Priority support",
+    ],
+  },
+];
+
+/**
+ * Rows chosen because they are questions a person asks about their own spend
+ * and the provider console structurally cannot answer. Not a feature dump: a
+ * console that bills by organization, key and model is not missing these by
+ * accident, it is measuring a different system.
+ *
+ * TWO OF THESE USED TO BE WRONG, checked on 2026-08-05. "What will this
+ * month's invoice be" and "tell me before I blow the budget" were listed as
+ * things a console cannot do. OpenAI does both: the dashboard projects the
+ * month from current usage, and a monthly threshold sends an email and a
+ * dashboard alert (it stopped hard-capping in early 2026, so it warns and
+ * keeps billing). What no console does is either one ACROSS providers, which
+ * is the honest claim and the one the rows make now.
+ *
+ * The rule this leaves behind: a row survives here only if the console cannot
+ * answer it because of what it MEASURES, not because the vendor has not built
+ * it yet. Anything in the second group has an expiry date on it.
+ */
+const comparison = [
+  { q: "Which customer of mine costs the most?", console: false, us: true },
+  { q: "Which feature costs the most?", console: false, us: true },
+  { q: "Every provider on one screen", console: false, us: true },
+  { q: "Claude Code, Cursor and Copilot seats in the same total", console: false, us: true },
+  { q: "What will this month's invoice be, across every provider?", console: false, us: true },
+  { q: "One budget for every provider, not one per console", console: false, us: true },
+  { q: "What would this month have cost on another model?", console: false, us: true },
+  { q: "Which deploy made spend jump?", console: false, us: true },
+  // Was "Who changed the budget, and when?", which did not survive the rule
+  // above. OpenAI's audit log carries an actor and a timestamp and records
+  // rate_limit.updated, organization.updated, project.updated and more, so
+  // the console does answer that for its own settings. Whether a spend limit
+  // change gets its own event type is unconfirmed, and it does not matter:
+  // the row overstated either way. What stays true is the span, one log for
+  // budgets and rates across every provider, which no single audit log has.
+  { q: "Who changed a budget or a rate, on any provider, and when?", console: false, us: true },
+  { q: "The invoice you legally owe", console: true, us: false },
+];
+
+const faq = [
+  {
+    q: "Is Free a trial?",
+    a: "No. Free is free forever, and it runs the product: all six screens, all three SDKs, budgets, alerts, the CI check and the MCP server. What it limits is capacity, one person and one project, and how far back you can look. The one thing that needs a paid plan is the activity log, because on a single-person account every line in it would name the person reading it. Nothing switches off on day 15.",
+  },
+  {
+    q: "Why not charge per event, per trace or per gigabyte?",
+    a: "Because you could not predict the bill before agreeing to it, and a company that sells cost predictability should not send surprise invoices. Capacity is something you can count in your head: how many people, how many projects, how far back. You know the number before you pay it.",
+  },
+  {
+    q: "Do you charge per seat?",
+    a: "No. On a paid plan your whole team is included at no extra cost, and so is every project. Per-seat pricing quietly punishes you for inviting the person who most needs to see the spend, which is usually whoever is paying for it.",
+  },
+  {
+    q: "What happens when I hit a limit on Free?",
+    a: "The action is refused with a clear message, not silently dropped. Inviting a second person or creating a second project asks you to upgrade. Your data keeps being collected the whole time, so nothing is lost while you decide.",
+  },
+  {
+    q: "What happens to my history if I downgrade?",
+    a: "Nothing is deleted on the spot. The plan sets how far back you can READ, not how much we keep, and there is a grace period before the shorter window applies. Go back up and the older months are there again.",
+  },
+  {
+    q: "Do the numbers match my provider invoice?",
+    a: "Closely, and rather than ask you to take that on faith the product measures it: the Overview puts our total for the month next to what the provider's own usage API reports, per provider, and names the gap. Cost is computed from token counts and published prices, versioned by effective date, including the parts nobody models: batch and flex halve the rate, priority and fast mode multiply it, and writing to cache costs more than reading from it. What we cannot see is your private discount or your credits, so the provider's invoice stays the source of truth for payment.",
+  },
+  {
+    q: "Can I cancel whenever?",
+    a: "Yes, from the billing screen, and you keep the paid plan until the period you already paid for ends. No call, no email, no retention flow.",
+  },
+];
+
+const offers = plans.map((p) => ({
+  "@type": "Offer",
+  name: p.plan.name,
+  price: String(p.plan.priceUsd),
+  priceCurrency: "USD",
+  url: "https://kostlens.com/pricing/",
+}));
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Product",
+  name: "KostLens",
+  description:
+    "AI cost observability: cost per customer, per feature and per model across every provider.",
+  brand: { "@type": "Brand", name: "KostLens" },
+  offers: {
+    "@type": "AggregateOffer",
+    priceCurrency: "USD",
+    lowPrice: "0",
+    highPrice: String(PLANS.scale.priceUsd),
+    offerCount: String(plans.length),
+    offers,
+  },
+};
+
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({
+    "@type": "Question",
+    name: f.q,
+    acceptedAnswer: { "@type": "Answer", text: f.a },
+  })),
+};
+---
+
+<Base
+  title="Pricing · KostLens"
+  description="Free forever for one person. $49 for the whole team, $249 at scale. You buy capacity and history, not features: count what you owe before you agree to it."
+>
+  <div class="page-head">
+    <div class="wrap">
+      <h1>Costs less than the waste it finds.</h1>
+      <p>
+        Paid plans buy capacity and history, not features, so you can count what you owe
+        before you agree to it: how many people, how many projects, how far back.
+      </p>
+      <p class="fine">
+        One honest exception: the activity log needs a paid plan. On Free the account has
+        a single person, so every line in it would name whoever is reading it. Everything
+        else runs in full on the free plan.
+      </p>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <div class="plans">
+        {
+          plans.map((p) => (
+            <div class={p.hot ? "plan hot" : "plan"}>
+              {/* Not "MOST POPULAR": that is a claim about how other customers
+                  chose, and there are none yet to have chosen. This one is ours
+                  to make and stays true at any customer count. */}
+              {p.hot && <span class="flag2">RECOMMENDED</span>}
+              <h3>{p.plan.name}</h3>
+              <div class="for">{p.for}</div>
+              <div class="price">
+                {p.price}
+                {p.per && <small>{p.per}</small>}
+              </div>
+              <div class="cap">{p.cap}</div>
+              <ul>
+                {p.lines.map((l) => (
+                  <li>{l}</li>
+                ))}
+              </ul>
+              <a
+                class={p.hot ? "btn primary" : "btn ghost"}
+                href="https://app.kostlens.com/login?mode=signup"
+              >
+                {p.cta}
+              </a>
+            </div>
+          ))
+        }
+      </div>
+      <p class="fine">
+        Prices in USD. Cancel from the billing screen at any time. No per-seat charge,
+        no per-trace charge, no per-gigabyte charge.
+      </p>
+    </div>
+  </section>
+
+  <section class="alt">
+    <div class="wrap">
+      <p class="kicker">What you get that the console cannot give you</p>
+      <h2 class="title">Providers meter their infrastructure. You need to measure your business.</h2>
+      <p class="sub">
+        OpenAI, Anthropic and Google bill you by organization, key and model, which are
+        the dimensions of <i>their</i> system. Your questions are about <i>yours</i>.
+      </p>
+      <div class="tbl-scroll">
+        <table class="calc-tbl cmp-tbl">
+          <thead>
+            <tr>
+              <th>The question</th>
+              <th class="mid">Provider console</th>
+              <th class="mid">KostLens</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              comparison.map((r) => (
+                <tr>
+                  <td class="q">{r.q}</td>
+                  <td class="mid">
+                    {r.console ? <span class="yes">Yes</span> : <span class="no">No</span>}
+                  </td>
+                  <td class="mid">
+                    {r.us ? <span class="yes">Yes</span> : <span class="no">No</span>}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="fine">
+        The last row is not a slip. KostLens does show every single call, with its cost,
+        on a screen of its own. What it does not hold is the <i>authority</i>: your
+        provider issues the invoice and applies your discounts and credits, and we read
+        usage. When the two disagree, theirs is the one you pay. Plans are not metered by
+        volume, though a fair-use ceiling on stored data does exist and is described in
+        the <a href="/terms/">terms</a>.
+      </p>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap faq-wrap">
+      <p class="kicker">Billing</p>
+      <h2 class="title">Before you put a card in.</h2>
+      <div class="faq">
+        {
+          faq.map(({ q, a }) => (
+            <details class="qa" name="pricing-faq">
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <div class="cta-end">
+    <div class="wrap">
+      <h2>Start on the free plan.</h2>
+      <p>One person, one project, the whole product. Wired into your app before your coffee cools.</p>
+      <a class="btn primary" href="https://app.kostlens.com/login?mode=signup">Start free</a>
+    </div>
+  </div>
+
+  <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} />
+</Base>

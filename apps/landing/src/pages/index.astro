@@ -1,0 +1,651 @@
+---
+import Base from "../layouts/Base.astro";
+import { PLANS } from "@kostlens/shared";
+import { loadCatalog } from "../prices";
+
+// Mini chart heights in px per day: [openai, anthropic, google].
+const days: [number, number, number][] = [
+  [16, 8, 0],
+  [20, 10, 4],
+  [14, 12, 5],
+  [24, 9, 6],
+  [18, 14, 5],
+  [10, 6, 3],
+  [8, 5, 2],
+  [22, 12, 6],
+  [26, 14, 7],
+  [21, 11, 8],
+  [30, 15, 8],
+  [58, 20, 9],
+  [24, 13, 7],
+  [27, 12, 9],
+];
+const spikeIndex = 11;
+const deployIndex = 10;
+
+// Straight from PLANS, which is what the API enforces. It used to be a manual copy
+// with a plea for discipline in the comment, and discipline does not survive a plan
+// change: the tests would stay green with the PRICING page announcing the old number.
+const PLAN_RETENTION = {
+  free: PLANS.free.retentionDays,
+  pro: PLANS.pro.retentionDays,
+  scale: PLANS.scale.retentionDays,
+};
+
+// Real numbers from the live catalog dump (deploy generates it before this
+// build). The dev fallback states a floor we are always above, never a
+// precise count that would be a lie.
+const catalog = await loadCatalog();
+const modelCount = catalog.full ? catalog.models.length.toLocaleString("en-US") : "1,700+";
+const providerCount = catalog.full
+  ? String(new Set(catalog.models.map((m) => m.provider)).size)
+  : "50+";
+
+// The FAQ is authored once and rendered twice: as HTML and as FAQPage JSON-LD.
+// Same array = the structured data can never drift from what the page says.
+const faq = [
+  {
+    q: "Do my API calls pass through your servers?",
+    a: "No. KostLens is an observer, never a proxy. The SDK measures your call locally and sends a small usage event in the background. Your prompts and API keys never touch our servers, and if KostLens ever goes down you lose some telemetry, never a request.",
+  },
+  {
+    q: "What happens when providers change prices?",
+    a: "Our price catalog is versioned with effective dates, including intro pricing windows and long-context tiers. It updates daily, and a jump big enough to look like a mistake is held back until it proves stable, so a bad number never lands on your dashboard overnight. New models are priced automatically and past events are repriced retroactively, so your history gets corrected instead of going stale.",
+  },
+  {
+    q: "Which providers and gateways do you price?",
+    a: "The catalog prices more than 2,000 models across 50+ providers, so the short answer is almost certainly yours. The SDK ships dedicated wrappers for OpenAI, Anthropic and Google Gemini; everything else goes through the OpenAI wrapper, which covers any OpenAI-compatible API (xAI Grok, Groq, DeepSeek, Kimi, GLM, Mistral, OpenRouter and the rest) by pointing the SDK at their base URL. Azure OpenAI and AWS Bedrock are priced separately from direct, because the same model costs more there. If a model is genuinely missing, it is stored, flagged on your dashboard instead of counted as zero, and repriced retroactively the moment the price lands.",
+  },
+  {
+    q: "Do you track streaming?",
+    a: "Yes. Streamed responses are relayed to your app untouched while token counts are captured. The TypeScript and Python SDKs request usage data automatically; in Go you enable it with one flag, so your byte stream is never altered without your say-so.",
+  },
+  {
+    q: "I can't add an SDK right now. Anything for me?",
+    a: "Paste an admin key in Settings and KostLens imports the account on its own, twice a day, zero code. OpenAI and Anthropic give you day-by-model cost; Claude Code gives spend per developer across the whole organization, including people who never set anything up; Cursor gives cost per developer at the amount Cursor actually charged; GitHub Copilot gives AI credit spend in the dollars GitHub bills. Add the SDK later for per-customer numbers.",
+  },
+  {
+    q: "Can I see what my engineers spend on Claude Code, Cursor or Copilot?",
+    a: "Yes, and without a plugin on anyone's machine. Claude Code and Gemini CLI emit OpenTelemetry natively: point it at KostLens with a few environment variables and you get spend per person and per project. Cursor and Copilot are connected with an admin key instead. We read the standard GenAI metric, so tools that adopt it later work with no change.",
+  },
+  {
+    q: "Cursor and Copilot already have their own dashboards. Why add another tool?",
+    a: "Because each one only shows itself, and none of them knows your customers. Cursor tells you what Cursor cost, Copilot what Copilot cost, and your provider invoice gives you one number for everything your app called. Three answers you still add up by hand every month, in three retention windows you do not control. KostLens is the layer above them: one total across API calls and seats, and the two dimensions no vendor dashboard can have, because they belong to your business and not to the tool: which of your customers cost you money, and which feature spent it.",
+  },
+  {
+    q: "My tool has no API and no telemetry. Am I stuck?",
+    a: "No. Export usage from that tool's admin console and drop the CSV into Settings. KostLens reads the header, works out which column is the date, the person, the model and the cost, and the data lands in the same dashboards as everything else. It works for tools we have never heard of, including ones that do not exist yet. When the file says what you were charged, that number wins over our catalog, and re-importing the same period never double counts.",
+  },
+  {
+    q: "What is actually limited on the free plan?",
+    a: "Four things, and they are the four only a company needs: a second person, a second project, history beyond 7 days, and the activity log that says who changed a rate or a budget. Everything else is on: the full dashboard, cost per customer and per feature, budgets, anomaly alerts, the repricing simulator, every provider and every integration. We did not cripple the free plan to push you into paying, because a solo developer watching their own AI bill is exactly who we want using it, and telling their team about it. What a company needs is a teammate looking at the same numbers, production separated from staging, and enough history to close a month against the invoice. That is where Pro starts.",
+  },
+  {
+    q: "Can I change or cancel my plan?",
+    a: "Yes, anytime, from your billing settings. Upgrades, downgrades, card changes and cancellation are handled through Stripe's secure portal, so we never touch your card details. If you cancel you keep your plan until the end of the period you already paid for, then move to Free. Your charts and monthly totals stay; only the older request-level detail ages out to the Free window.",
+  },
+  {
+    q: "Where does my data live, and are you LGPD/GDPR ready?",
+    a: "Application data is hosted in the United States, and prompts never reach us in the first place: we store usage metadata, not message content. Deleting your account clears your data from the live database immediately, and from backups as they rotate: within 7 days on the server and 90 days offsite. Data exports and any other privacy request go to privacy@kostlens.com and are answered within 15 days. The privacy policy explains exactly what we store, who processes it, and why rotation is what removes data from a backup.",
+  },
+  {
+    q: "Is the SDK open source?",
+    a: "Yes, MIT licensed, all three of them (TypeScript, Python and Go). What you pay for is the platform: storage, dashboards, alerts, projections and a price catalog that someone keeps honest.",
+  },
+];
+
+const siteUrl = "https://kostlens.com";
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faq.map(({ q, a }) => ({
+      "@type": "Question",
+      name: q,
+      acceptedAnswer: { "@type": "Answer", text: a },
+    })),
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "KostLens",
+    applicationCategory: "DeveloperApplication",
+    applicationSubCategory: "AI cost observability",
+    operatingSystem: "Web",
+    url: siteUrl,
+    description:
+      "Cost per customer, per feature and per developer, for API calls and for the AI coding tools a team pays by subscription, with projected invoice, budgets and anomaly alerts.",
+    // No aggregateRating: we have no reviews, and inventing them is fraud.
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+      description: "Free forever for one person, with the full dashboard.",
+    },
+    publisher: { "@type": "Organization", name: "KostLens", url: siteUrl },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "KostLens",
+    url: siteUrl,
+    // The LOGO, not the social card. It used to point at og.png, which is the sharing
+    // image: 1200x630, with a sales headline inside. Google uses this field in the
+    // knowledge panel and in brand results, so what would appear as "the KostLens
+    // logo" was a whole advertising banner, squeezed down.
+    // The LIGHT-background variant, for the same reason as the email: wordmark.png has
+    // "Kost" in white, made for the site's dark header. Google's knowledge panel draws
+    // the logo on white, where half the brand would vanish and the result would read
+    // "Lens".
+    logo: `${siteUrl}/wordmark-light.png`,
+    description: "The financial layer for your AI usage.",
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: "support@kostlens.com",
+    },
+  },
+];
+
+// `<` is escaped so the payload can never close the surrounding <script> tag.
+const jsonLdHtml = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
+
+// Hand-highlighted SDK snippets: three short, stable blocks. A highlighter
+// dependency for this would be more code than the code.
+const snippets = {
+  ts: `<span class="k">import</span> { KostLens, wrapOpenAI } <span class="k">from</span> <span class="s">"@kostlens/track"</span>;
+
+<span class="k">const</span> kl = <span class="k">new</span> KostLens({ apiKey: <span class="s">"kl_live_..."</span> });
+
+<span class="c">// in your handler, where you know the customer:</span>
+<span class="k">const</span> openai = wrapOpenAI(<span class="k">new</span> OpenAI(), kl, {
+  tags: { feature: <span class="s">"chat"</span>, endUserId: user.id },
+});
+
+<span class="c">// use openai exactly as before.</span>
+<span class="c">// every call is now measured.</span>`,
+  py: `<span class="k">from</span> kostlens <span class="k">import</span> KostLens, wrap_openai
+
+kl = KostLens(<span class="s">"kl_live_..."</span>)
+
+<span class="c"># in your handler, where you know the customer:</span>
+client = wrap_openai(OpenAI(), kl,
+    tags={<span class="s">"feature"</span>: <span class="s">"chat"</span>,
+          <span class="s">"endUserId"</span>: user.id})
+
+<span class="c"># use client exactly as before.</span>
+<span class="c"># every call is now measured.</span>`,
+  go: `kl := kostlens.New(kostlens.Options{APIKey: key})
+
+httpc := kostlens.WrapHTTPClient(<span class="k">nil</span>, kl,
+    kostlens.MiddlewareOptions{
+        Tags: <span class="k">map</span>[<span class="k">string</span>]<span class="k">string</span>{<span class="s">"feature"</span>: <span class="s">"chat"</span>},
+    })
+
+<span class="c">// hand httpc to the official OpenAI or</span>
+<span class="c">// Anthropic Go SDK. that's the whole setup.</span>`,
+};
+---
+
+<Base
+  title="KostLens · All your AI spend in one place, per customer"
+  description={`Every AI you pay for in one dashboard: ${modelCount} models across ${providerCount} providers, plus Claude Code, Cursor and Copilot seats. Cost per customer and per feature.`}
+>
+  <header class="hero">
+    <div class="wrap">
+      <div class="hero-copy">
+        <h1>Every AI tool has a dashboard.<br /><em>None of them add up.</em></h1>
+        <p class="lede">
+          Cursor shows you Cursor. Copilot shows you Copilot. Your OpenAI invoice shows you one
+          number. KostLens is the one place where the API your app calls and the seats your team
+          pays for become a single answer. That includes <b>cost per customer</b> and per feature,
+          which no vendor dashboard can give you.
+        </p>
+        <div class="ctas">
+          <a class="btn primary big" href="https://app.kostlens.com/login?mode=signup">Start free</a>
+          <a class="btn ghost big" href="/docs/">Read the docs</a>
+        </div>
+        <p class="fine">Free forever for one person · no credit card · 5-minute setup</p>
+      </div>
+
+      <div class="mock" aria-hidden="true">
+        <div class="mock-head">
+          <i></i><i></i><i></i>
+          <span>app.kostlens.com</span>
+          <span class="live"><i></i>live</span>
+        </div>
+        <div class="mock-kpis">
+          <div>
+            <div class="lbl">Month to date</div>
+            <div class="val">$4,182.40</div>
+          </div>
+          <div>
+            <div class="lbl">Projected invoice</div>
+            <div class="val">$7,921 <small>on budget</small></div>
+          </div>
+          <div>
+            <div class="lbl">Events</div>
+            <div class="val">1.2M</div>
+          </div>
+        </div>
+        <div class="mock-bars">
+          {
+            days.map((d, i) => (
+              <div class="mcol" style={`--d:${i}`}>
+                {i === spikeIndex && <span class="flag">⚠</span>}
+                {i === deployIndex && <span class="dep">▲</span>}
+                {d[2] > 0 && <i style={`height:${d[2]}px;background:var(--google)`} />}
+                {d[1] > 0 && <i style={`height:${d[1]}px;background:var(--anthropic)`} />}
+                <i style={`height:${d[0]}px;background:var(--openai)`} />
+              </div>
+            ))
+          }
+        </div>
+        <div class="mock-rows">
+          <div>
+            <span class="pdot" style="background:var(--openai)"></span>cus_4821
+            <span class="track"><i style="width:88%"></i></span>
+            <b>$612.08</b>
+          </div>
+          <div>
+            <span class="pdot" style="background:var(--anthropic)"></span>cus_1198
+            <span class="track"><i style="width:54%"></i></span>
+            <b>$377.90</b>
+          </div>
+          <div>
+            <span class="pdot" style="background:var(--google)"></span>cus_0057
+            <span class="track"><i style="width:31%"></i></span>
+            <b>$214.55</b>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="stats" role="list">
+        <div role="listitem"><b>{modelCount}</b><span>models priced, synced daily</span></div>
+        <div role="listitem"><b>{providerCount}</b><span>providers, gateways included</span></div>
+        <div role="listitem"><b>3</b><span>SDKs: TypeScript, Python, Go. All MIT</span></div>
+        <div role="listitem"><b>0</b><span>proxying. Calls never touch our servers</span></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="alt">
+    <div class="wrap">
+      <p class="kicker">Why not just the provider console?</p>
+      <h2 class="title">Providers meter infrastructure. KostLens measures your business.</h2>
+      <p class="sub">
+        OpenAI, Anthropic and Google bill you by organization, key and model, the dimensions of
+        <i>their</i> system. Your questions are about <i>your</i> system: customers, features,
+        margins. They can't answer those. We can, because you tag the calls.
+      </p>
+      <div class="compare">
+        <div class="card">
+          <h3>Provider consoles</h3>
+          <div class="who">OpenAI · Anthropic · Google, out of the box</div>
+          <ul>
+            <li>Spend by organization, project, API key, model and team member</li>
+            <li>One provider per dashboard: three tabs, three versions of the truth</li>
+            <li>"Project X spent $5,000", and that's where it ends</li>
+          </ul>
+        </div>
+        <div class="card win">
+          <h3>KostLens</h3>
+          <div class="who">on top of all your providers at once</div>
+          <ul>
+            <li>Cost per <b>customer</b>, the number no provider can show</li>
+            <li>Cost per feature, model and day, in one dashboard for all providers</li>
+            <li>Projected invoice, budgets, anomaly alerts, deploy markers</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <p class="kicker">Features</p>
+      <h2 class="title">Everything between "the invoice arrived" and "now I understand it".</h2>
+      <p class="sub">
+        For every team that ships AI features and pays the invoice: product companies, agencies,
+        platforms, internal tools. If tokens cost you money, this shows where the money goes and
+        who sends it there.
+      </p>
+      <div class="grid">
+        <div class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <h3>Cost per customer</h3>
+          <p>Tag calls with an <code>endUserId</code> and every customer gets a price tag. Spot the one costing more than they pay.</p>
+        </div>
+        <div class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
+          <h3>Cost per feature</h3>
+          <p>Chat, summarize, extract. See which feature burns the budget and which one earns it back.</p>
+        </div>
+        <div class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
+          <h3>Projected invoice</h3>
+          <p>Know on day 9 what the invoice will say on day 30. Budgets warn at 80%, alert at 100%.</p>
+        </div>
+        <div class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+          <h3>Anomaly alerts</h3>
+          <p>A day running 3× above your 7-day average pings Slack or email before the invoice does.</p>
+        </div>
+        <div class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span>
+          <h3>Repricing simulator</h3>
+          <p>Your real token volumes at today's prices, on any model. "What would this month cost on Haiku?" takes one click.</p>
+        </div>
+        <div class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg></span>
+          <h3>Deploy markers</h3>
+          <p>One curl in CI drops a marker on the chart. "Did Tuesday's deploy double our spend?" takes two seconds.</p>
+        </div>
+        <div class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <h3>CI cost check</h3>
+          <p><code>kostlens-ci --max-usd 5</code> fails the pipeline when AI spend crosses your ceiling.</p>
+        </div>
+        <div class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>
+          <h3>Ask in Claude</h3>
+          <p>The KostLens MCP server answers "which customer costs us the most?" right inside Claude.</p>
+        </div>
+      </div>
+
+      <div class="showcase">
+        <div class="show-card">
+          <div class="show-copy">
+            <h3>The ranking your CFO actually wants</h3>
+            <p>
+              Every customer, ranked by what they cost you this month. The account that eats your
+              margin stops hiding inside an aggregate.
+            </p>
+          </div>
+          <div class="show-visual" aria-hidden="true">
+            <div class="mock-rows tall">
+              <div><span class="pdot" style="background:var(--openai)"></span>cus_4821 <span class="track"><i style="width:88%"></i></span><b>$612.08</b></div>
+              <div><span class="pdot" style="background:var(--anthropic)"></span>cus_1198 <span class="track"><i style="width:54%"></i></span><b>$377.90</b></div>
+              <div><span class="pdot" style="background:var(--google)"></span>cus_0057 <span class="track"><i style="width:31%"></i></span><b>$214.55</b></div>
+              <div><span class="pdot" style="background:var(--openai)"></span>cus_7730 <span class="track"><i style="width:22%"></i></span><b>$151.12</b></div>
+              <div><span class="pdot" style="background:var(--other)"></span>cus_2214 <span class="track"><i style="width:14%"></i></span><b>$96.40</b></div>
+            </div>
+          </div>
+        </div>
+        <div class="show-card">
+          <div class="show-copy">
+            <h3>Alerts that arrive before the invoice</h3>
+            <p>
+              Spend anomalies and budget breaches go to your Slack or inbox with the context
+              attached, including the deploy that landed right before the spike.
+            </p>
+          </div>
+          <div class="show-visual" aria-hidden="true">
+            <div class="alert-mock">
+              <div class="ahead"><span class="adot"></span>KostLens <span class="atime">09:14</span></div>
+              <b>Spend anomaly: openai / gpt-5.6-sol</b>
+              <p>Today is running 3.4× above the 7-day average ($312 vs $92).</p>
+              <p class="actx">Deploy <code>a1b2c3f</code> landed 2h before the spike.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="how">
+    <div class="wrap">
+      <p class="kicker">How it works</p>
+      <h2 class="title">Pick the one that matches the tool.</h2>
+      <p class="sub">
+        KostLens is an observer, not a proxy. Your calls never pass through our servers, your keys
+        never leave your code, and a KostLens outage costs you telemetry, never uptime. Prices are
+        computed server-side from a versioned catalog that covers intro windows and long-context
+        tiers.
+      </p>
+      {/*
+        This section used to be called "Three lines. TypeScript, Python or Go." and
+        listed 1-2-3: wrap, tag, watch. The sequence was right, for the SDK path. The
+        problem was that it was presented as THE way in, with "or connect an account"
+        hanging off the end of step 3.
+
+        Someone paying for Cursor seats read "Wrap your client" and concluded, in the
+        section that exists to explain how to start, that the product was not for them.
+        And they are half the sale ever since the headline became "every AI tool has a
+        dashboard".
+
+        Now these are THREE AUDIENCES, not three steps: the person recognises
+        themselves in one line instead of reading all three and deducing which is
+        theirs. No numbering, because there is no order, it is a choice. And it is the
+        same copy as the dashboard's empty state, on purpose: whoever reads it here
+        meets the same sentence inside.
+      */}
+      <div class="ways">
+        <div class="way">
+          <h3>Your app calls an API</h3>
+          <p class="how">Three lines of SDK</p>
+          {/*
+            THE RULE first, the examples after, in that order and not the reverse.
+
+            The only part of the page that named Groq, DeepSeek, Kimi and GLM was one
+            FAQ answer inside a closed accordion: anyone skimming the page never sees
+            it. And this is precisely the card that exists for people to recognise
+            themselves in, so without a name inside it, someone calling OpenAI directly
+            reads "your app calls an API" with no way to confirm that "API" includes
+            theirs.
+
+            The previous version was a list ending in a list: "OpenAI, Anthropic,
+            Gemini, and anything OpenAI-compatible: Groq, DeepSeek, Kimi, GLM." A long
+            list does not communicate "any of them", it communicates "these ones", and
+            that one in particular left out xAI, which we support natively with 40
+            models in the catalog. Someone using Grok would read four names they do not
+            use and conclude the wrong thing.
+
+            Now the first sentence is the rule ("every provider we price, and anything
+            OpenAI-compatible"), with two examples only to anchor it. The catalog's real
+            number is in the band at the top of the page; repeating it here would say
+            twice what has already been said once.
+          */}
+          <p>
+            Every provider in our catalog, plus anything OpenAI-compatible: point the OpenAI SDK at
+            their base URL and it just works. One wrapper around the client you already use,
+            streaming included. The only path that knows <b>which customer</b> made the call,
+            because only your code knows.
+          </p>
+        </div>
+        <div class="way">
+          <h3>Your team pays a provider directly</h3>
+          <p class="how">An admin key, zero code</p>
+          {/* Was "Paste a read-only key", which our own code contradicts: the
+              usage endpoints are organization-level, so Cursor wants Team Admin
+              rights and GitHub wants admin:org. None of those four is a
+              read-only KEY, and sending somebody to look for one wastes their
+              afternoon. What is true is a claim about US, and it is the part
+              they are actually asking about: we never write. */}
+          <p>
+            Paste an admin key for OpenAI, Anthropic, Cursor or Copilot and we import the
+            account twice a day. We only ever read from it. Nothing to deploy.
+          </p>
+        </div>
+        <div class="way">
+          <h3>Your engineers use AI coding tools</h3>
+          <p class="how">OpenTelemetry, nothing installed</p>
+          <p>
+            Claude Code and Gemini CLI emit it natively. One settings file in the repository and
+            the whole team reports on their next <code>git pull</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="codetabs">
+        <div class="tabbar">
+          {/* The tablist is its own element and the copy button sits OUTSIDE it:
+              a role="tablist" may only contain role="tab" children, and a plain
+              button in there makes a screen reader announce it as a fourth
+              language. */}
+          <div role="tablist" aria-label="SDK language">
+            <button role="tab" id="tab-ts" aria-controls="panel-ts" aria-selected="true">TypeScript</button>
+            <button role="tab" id="tab-py" aria-controls="panel-py" aria-selected="false">Python</button>
+            <button role="tab" id="tab-go" aria-controls="panel-go" aria-selected="false">Go</button>
+          </div>
+          <button type="button" class="copy" id="copy-code">Copy</button>
+        </div>
+        <div class="codepanel" id="panel-ts" role="tabpanel" aria-labelledby="tab-ts">
+          <pre set:html={snippets.ts} />
+        </div>
+        <div class="codepanel" id="panel-py" role="tabpanel" aria-labelledby="tab-py" hidden>
+          <pre set:html={snippets.py} />
+        </div>
+        <div class="codepanel" id="panel-go" role="tabpanel" aria-labelledby="tab-go" hidden>
+          <pre set:html={snippets.go} />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pricing">
+    <div class="wrap">
+      <p class="kicker">Pricing</p>
+      <h2 class="title">Costs less than the waste it finds.</h2>
+      <p class="sub">
+        Every plan runs the entire product: all six screens, all three SDKs, budgets, alerts,
+        the MCP server and the CI check. Paid plans buy capacity and history, never features,
+        so you can count what you owe before you agree to it.
+        <a href="/pricing/">See the full comparison</a>.
+      </p>
+      <div class="plans">
+        <div class="plan">
+          <h3>Free</h3>
+          <div class="for">For side projects and proofs of concept</div>
+          <div class="price">$0</div>
+          <div class="cap">1 person · 1 project</div>
+          <ul>
+            <li>Full dashboard, all 6 screens</li>
+            <li>Cost per customer &amp; feature</li>
+            <li>Budgets + anomaly alerts</li>
+            <li>Deploy markers, CI check, MCP</li>
+            <li>{PLAN_RETENTION.free}-day event retention</li>
+          </ul>
+          <a class="btn ghost" href="https://app.kostlens.com/login?mode=signup">Start free</a>
+        </div>
+        <div class="plan hot">
+          {/* "MOST POPULAR" was a claim about other people's behaviour, made on a
+              day with no customers to have behaved. It also contradicted the
+              launch post word for word. This one is a claim about US, which is
+              true whatever the customer count is, and it does the same job of
+              pointing at the plan most products end up needing. */}
+          <span class="flag2">RECOMMENDED</span>
+          <h3>Pro</h3>
+          <div class="for">For products with AI in production</div>
+          <div class="price">$49<small>/mo</small></div>
+          <div class="cap">Unlimited people &amp; projects</div>
+          <ul>
+            <li>Everything in Free, nothing gated</li>
+            <li>Your whole team, unlimited projects</li>
+            <li>{PLAN_RETENTION.pro}-day event retention</li>
+            <li>Activity log: who changed rates, budgets and keys</li>
+          </ul>
+          <a class="btn primary" href="https://app.kostlens.com/login?mode=signup">Get Pro</a>
+        </div>
+        <div class="plan">
+          <h3>Scale</h3>
+          {/* Same wording as the pricing page, and the reasoning lives there:
+              the event ceiling is not what anybody buys this plan for, the
+              thirteen-month window is, and the reason to want thirteen months
+              is having to hand the figure to somebody who signs it. */}
+          <div class="for">For the team that signs the month off</div>
+          <div class="price">$249<small>/mo</small></div>
+          <div class="cap">Unlimited people &amp; projects</div>
+          <ul>
+            <li>Everything in Pro</li>
+            <li>{PLAN_RETENTION.scale}-day retention, events and activity log</li>
+            <li>A full year of closed months to reconcile and sign off</li>
+            <li>Priority support</li>
+          </ul>
+          <a class="btn ghost" href="https://app.kostlens.com/login?mode=signup">Get Scale</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="faq">
+    <div class="wrap faq-wrap">
+      <p class="kicker">FAQ</p>
+      <h2 class="title">The questions engineers actually ask.</h2>
+      <div class="faq">
+        {
+          faq.map(({ q, a }) => (
+            <details class="qa" name="faq">
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <div class="cta-end">
+    <div class="wrap">
+      <h2>Stop guessing what AI costs you.</h2>
+      <p>Free forever for one person. Wired into your app before your coffee cools.</p>
+      <a class="btn primary big" href="https://app.kostlens.com/login?mode=signup">Start free</a>
+    </div>
+  </div>
+
+  <script type="application/ld+json" set:html={jsonLdHtml} />
+  <script>
+    // Code tabs: plain buttons, no framework. Panels stay in the HTML for
+    // crawlers; only visibility changes.
+    const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.tabbar [role="tab"]'));
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => {
+        for (const t of tabs) {
+          const selected = t === tab;
+          t.setAttribute("aria-selected", String(selected));
+          const panel = document.getElementById(t.getAttribute("aria-controls")!);
+          if (panel) panel.hidden = !selected;
+        }
+      });
+    }
+
+    // Copy: reads the VISIBLE panel, and reads textContent rather than the
+    // markup, because the snippet ships as hand-highlighted HTML and pasting
+    // `<span class="k">import</span>` into an editor would be a joke at the
+    // reader's expense.
+    //
+    // The label is the whole feedback. A copy button that does nothing visible
+    // leaves people clicking it twice to be sure, and the failure branch matters
+    // as much as the success one: the clipboard is refused on an insecure
+    // origin and in some embedded browsers, and silence there reads as a broken
+    // button rather than a blocked one.
+    const copyButton = document.getElementById("copy-code") as HTMLButtonElement | null;
+    if (copyButton) {
+      let restore: ReturnType<typeof setTimeout>;
+      copyButton.addEventListener("click", async () => {
+        const code = document.querySelector<HTMLElement>(".codepanel:not([hidden]) pre");
+        if (!code) return;
+        clearTimeout(restore);
+        try {
+          await navigator.clipboard.writeText(code.textContent ?? "");
+          copyButton.textContent = "Copied";
+          copyButton.dataset.state = "done";
+        } catch {
+          copyButton.textContent = "Press Ctrl+C";
+          copyButton.dataset.state = "failed";
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          const selection = window.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+        }
+        restore = setTimeout(() => {
+          copyButton.textContent = "Copy";
+          delete copyButton.dataset.state;
+        }, 2000);
+      });
+    }
+  </script>
+</Base>

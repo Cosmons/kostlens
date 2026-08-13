@@ -1,0 +1,1 @@
+CREATE INDEX "events_project_cost_idx" ON "events" USING btree ("project_id","cost_usd");

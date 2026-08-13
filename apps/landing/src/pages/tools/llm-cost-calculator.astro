@@ -1,0 +1,378 @@
+---
+import Base from "../../layouts/Base.astro";
+
+import { effectiveCatalog } from "@kostlens/shared";
+import { loadCatalog } from "../../prices";
+
+// Two lists, on purpose.
+//
+// The comparison chart STARTS on the curated flagship models: a bar chart
+// of 2000 rows compares nothing, and someone landing here wants "what does
+// my workload cost on the models I might actually pick". It is a starting
+// point, not a ceiling: the reference table below adds any model in the
+// catalog to the chart, which is what someone comparing their own Bedrock
+// region against list price actually needs.
+//
+// The reference table carries the WHOLE catalog (Azure, Bedrock, every
+// gateway) because that breadth is the thing no other calculator has, and
+// it is what long-tail searches ("bedrock claude sonnet price") land on.
+// Both are generated; neither is typed by hand.
+const MODELS = effectiveCatalog().map((e) => ({
+  provider: e.provider,
+  model: e.model,
+  input: Number(e.inputPerMTok),
+  output: Number(e.outputPerMTok),
+}));
+const catalog = await loadCatalog();
+const PRICES_AS_OF = catalog.generatedAt;
+
+// The order someone actually scans in, not the order the catalog happens to
+// come out of the database. The dump is sorted alphabetically by provider
+// (export-prices orders by provider, then model), which opened the page on
+// ai21 and alibaba and buried openai halfway down 54 providers. With three
+// thousand rows, whatever sits at the top IS the page for most visitors.
+//
+// Same three families as the provider enum in packages/shared: who you buy
+// from directly, then the clouds that resell them at their own rate, then
+// the inference hosts. A provider missing from this list sorts to the end
+// alphabetically, so the catalog can grow without anyone editing this file.
+const PROVIDER_ORDER = [
+  "openai", "anthropic", "google", "xai", "deepseek", "moonshot", "mistral",
+  "meta", "cohere", "alibaba", "zhipu", "minimax", "ai21", "perplexity",
+  "azure", "bedrock", "vertex", "openrouter", "vercel", "databricks",
+  "groq", "together", "fireworks", "deepinfra", "cerebras",
+];
+const providerRank = (p: string) => {
+  const i = PROVIDER_ORDER.indexOf(p);
+  return i === -1 ? PROVIDER_ORDER.length : i;
+};
+
+// Inside a provider, name order alone is not enough: it floats a dozen
+// `ft:gpt-3.5-turbo` rows above GPT-5.6, because "c" and "f" sort before
+// "g". So the models we ALREADY curate for the comparison chart lead their
+// provider, and the fine-tuned variants sink to the bottom. No new list to
+// maintain: it reuses the curation that exists.
+const CURATED = new Set(MODELS.map((m) => `${m.provider}|${m.model}`));
+const modelTier = (provider: string, model: string) =>
+  CURATED.has(`${provider}|${model}`) ? 0 : model.startsWith("ft:") ? 2 : 1;
+
+// Sorted ONCE, and both the table markup and the JSON the client script
+// reads come from this same array. They are indexed against each other by
+// position (data-add), so two separately sorted copies would silently make
+// every "Compare" button add the wrong model.
+const ALL = [...catalog.models].sort((a, b) => {
+  const byFamily = providerRank(a.provider) - providerRank(b.provider);
+  if (byFamily !== 0) return byFamily;
+  if (a.provider !== b.provider) return a.provider.localeCompare(b.provider);
+  const byTier = modelTier(a.provider, a.model) - modelTier(b.provider, b.model);
+  if (byTier !== 0) return byTier;
+  // And then by name, which keeps gpt-5.4 next to gpt-5.6 instead of
+  // scattering one family across the price range.
+  return a.model.localeCompare(b.model);
+});
+const ALL_PROVIDERS = [...new Set(ALL.map((m) => m.provider))].sort();
+
+const COLORS: Record<string, string> = {
+  openai: "var(--openai)",
+  anthropic: "var(--anthropic)",
+  google: "var(--google)",
+};
+/** Anything outside the big three (added from the reference table). */
+const colorOf = (provider: string) => COLORS[provider] ?? "var(--other)";
+
+// The default workload is rendered server-side so crawlers (and readers with
+// JS off) get a full table instead of an empty <tbody>; this page exists to
+// rank for "LLM cost calculator". The client script re-renders the same rows
+// on load and on every input change.
+const DEFAULTS = { inTokens: 1500, outTokens: 400, calls: 2000 };
+
+const usd = (n: number, digits = 2) =>
+  "$" + n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+const defaultRows = MODELS.map((m) => {
+  const perCall = (DEFAULTS.inTokens * m.input + DEFAULTS.outTokens * m.output) / 1_000_000;
+  return { ...m, perCall, perDay: perCall * DEFAULTS.calls, perMonth: perCall * DEFAULTS.calls * 30 };
+}).sort((a, b) => a.perMonth - b.perMonth);
+const defaultMax = Math.max(...defaultRows.map((r) => r.perMonth), 1e-9);
+
+const siteUrl = "https://kostlens.com";
+const calcUrl = `${siteUrl}/tools/llm-cost-calculator/`;
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${siteUrl}/` },
+      { "@type": "ListItem", position: 2, name: "LLM Cost Calculator", item: calcUrl },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    name: "LLM API cost calculator",
+    applicationCategory: "FinanceApplication",
+    operatingSystem: "Web",
+    url: calcUrl,
+    description: `Estimate your monthly LLM API bill across ${ALL.length} models from ${ALL_PROVIDERS.length} providers, including Azure, Bedrock and the gateways.`,
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    publisher: { "@type": "Organization", name: "KostLens", url: siteUrl },
+  },
+];
+const jsonLdHtml = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
+---
+
+<!-- Title and description are GENERATED. Both used to be typed by hand and
+     both had gone stale into a lie: the page said "18 models" while the
+     catalog carried thousands, on the one page whose entire advantage is
+     how many models it covers. -->
+<Base
+  title={`LLM API Cost Calculator · GPT-5.6, Claude 5, Gemini 3 and ${ALL.length.toLocaleString("en-US")} more`}
+  description={`Estimate your monthly LLM API bill across ${ALL.length.toLocaleString("en-US")} models from ${ALL_PROVIDERS.length} providers, including Azure, Bedrock and the gateways. Compare every model on your real workload.`}
+>
+  <div class="page-head">
+    <div class="wrap">
+      <h1>LLM API Cost Calculator</h1>
+      <p>
+        Your workload, every model, one table. Prices are per million tokens, generated from the
+        same catalog KostLens bills with, last built {PRICES_AS_OF}. Cache discounts and
+        &gt;200k long-context tiers exist too; the dashboard applies them automatically, and it
+        also prices Azure, Bedrock and the other gateways, where the same model costs more.
+      </p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <div class="wrap">
+      <div class="calc">
+        <div class="panel">
+          <label for="in-tokens">Input tokens per call</label>
+          <input id="in-tokens" type="number" min="0" value={DEFAULTS.inTokens} />
+          <label for="out-tokens">Output tokens per call</label>
+          <input id="out-tokens" type="number" min="0" value={DEFAULTS.outTokens} />
+          <label for="calls">Calls per day</label>
+          <input id="calls" type="number" min="0" value={DEFAULTS.calls} />
+        </div>
+        <div class="tbl-scroll">
+          <table class="calc-tbl">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th></th>
+                <th class="num">$ / call</th>
+                <th class="num">$ / day</th>
+                <th class="num">$ / month</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody id="calc-body">
+              {
+                defaultRows.map((r) => (
+                  <tr>
+                    <td>
+                      <i class="pdot" style={`background:${colorOf(r.provider)};margin-right:8px`} />
+                      {r.model}
+                    </td>
+                    <td>
+                      <span class="track">
+                        <i
+                          style={`width:${(r.perMonth / defaultMax) * 100}%;background:${colorOf(r.provider)}`}
+                        />
+                      </span>
+                    </td>
+                    <td class="num">{usd(r.perCall, 4)}</td>
+                    <td class="num">{usd(r.perDay)}</td>
+                    <td class="num">{usd(r.perMonth)}</td>
+                    <td class="drop-cell" />
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="note">
+        This is list-price math on one workload. Your real bill has cache hits, streaming, retries,
+        long prompts and ten different features mixed together. <a href="/">KostLens</a> measures
+        that automatically, per customer. Free forever for one person.
+      </div>
+
+      <h2>
+        Every model we price: {ALL.length.toLocaleString("en-US")} across {ALL_PROVIDERS.length}
+        {" "}providers (USD per 1M tokens, as of {PRICES_AS_OF})
+      </h2>
+      <p class="ref-intro">
+        Including the gateways, where the same model costs more than it does direct: Claude on
+        Bedrock, GPT on Azure, and the inference hosts. Filter, then add any of them to the
+        comparison above.
+      </p>
+      <input id="ref-filter" type="search" placeholder="gpt-4o, claude, bedrock, glm..." autocomplete="off" />
+      <div class="tbl-scroll">
+        <table class="calc-tbl" id="ref-tbl">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Model</th>
+              <th class="num">Input</th>
+              <th class="num">Output</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {ALL.map((m, i) => (
+              <tr data-k={`${m.provider} ${m.model}`.toLowerCase()}>
+                <td class="prov">{m.provider}</td>
+                <td>{m.model}</td>
+                <td class="num">${m.input.toFixed(2)}</td>
+                <td class="num">${m.output.toFixed(2)}</td>
+                <td class="add-cell">
+                  {/* Rendered server-side but inert without JS, like the
+                      rest of the calculator: the numbers are already on the
+                      page, this only rearranges them. */}
+                  <button class="add-btn" data-add={i} type="button" aria-label={`Compare ${m.model}`}>
+                    Compare
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="ref-none" id="ref-none" hidden>No model matches that.</p>
+    </div>
+  </div>
+
+  {/* Escapes `<` as < (still valid JSON) so a `</script>` coming from a catalog
+      model name can never close the block and inject script into the page. The same
+      defence as the JSON-LD in index.astro. */}
+  <script type="application/ld+json" set:html={jsonLdHtml} />
+  <script type="application/json" id="models-data" set:html={JSON.stringify(MODELS).replace(/</g, "\\u003c")} />
+  <script type="application/json" id="all-data" set:html={JSON.stringify(ALL).replace(/</g, "\\u003c")} />
+  <script>
+    interface Model {
+      provider: string;
+      model: string;
+      input: number;
+      output: number;
+    }
+    const read = (id: string) => JSON.parse(document.getElementById(id)!.textContent!);
+    /** The curated starting set. */
+    const models: Model[] = read("models-data");
+    /** The whole catalog, indexed the same way the reference rows are. */
+    const all: Model[] = read("all-data");
+
+    const colors: Record<string, string> = {
+      openai: "var(--openai)",
+      anthropic: "var(--anthropic)",
+      google: "var(--google)",
+    };
+    const colorOf = (provider: string) => colors[provider] ?? "var(--other)";
+    const body = document.getElementById("calc-body")!;
+    const inputs = ["in-tokens", "out-tokens", "calls"].map(
+      (id) => document.getElementById(id) as HTMLInputElement,
+    );
+
+    // What is on the chart right now. Keyed so the same model cannot be
+    // added twice and so a row knows what to remove.
+    const keyOf = (m: Model) => `${m.provider}/${m.model}`;
+    const selected = new Map<string, Model>(models.map((m) => [keyOf(m), m]));
+
+    const usd = (n: number, digits = 2) =>
+      "$" + n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+    const escape = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    function render() {
+      const [inTok, outTok, calls] = inputs.map((el) => Math.max(0, Number(el.value) || 0)) as [
+        number,
+        number,
+        number,
+      ];
+      const rows = [...selected.values()]
+        .map((m) => {
+          const perCall = (inTok * m.input + outTok * m.output) / 1_000_000;
+          return { ...m, perCall, perDay: perCall * calls, perMonth: perCall * calls * 30 };
+        })
+        .sort((a, b) => a.perMonth - b.perMonth);
+      const max = Math.max(...rows.map((r) => r.perMonth), 1e-9);
+
+      body.innerHTML = rows
+        .map((r) => {
+          const c = colorOf(r.provider);
+          const k = escape(keyOf(r));
+          // The provider is shown only for models that are not one of the
+          // three everyone recognises, so adding a Bedrock row does not
+          // leave two indistinguishable "claude-sonnet-5" lines.
+          const label = colors[r.provider]
+            ? escape(r.model)
+            : `<span class="prov-tag">${escape(r.provider)}</span>${escape(r.model)}`;
+          return `<tr>
+            <td><i class="pdot" style="background:${c};margin-right:8px"></i>${label}</td>
+            <td><span class="track"><i style="width:${(r.perMonth / max) * 100}%;background:${c}"></i></span></td>
+            <td class="num">${usd(r.perCall, 4)}</td>
+            <td class="num">${usd(r.perDay)}</td>
+            <td class="num">${usd(r.perMonth)}</td>
+            <td class="drop-cell"><button class="drop-btn" type="button" data-drop="${k}" aria-label="Remove ${escape(r.model)}">×</button></td>
+          </tr>`;
+        })
+        .join("");
+    }
+
+    for (const el of inputs) el.addEventListener("input", render);
+
+    body.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-drop]");
+      if (!btn) return;
+      selected.delete(btn.dataset.drop!);
+      render();
+      syncAddButtons();
+    });
+
+    render();
+
+    // Reference table: filter, and add to the comparison. The rows are
+    // already in the HTML (crawlers and no-JS readers get the whole
+    // catalog); this only hides and rearranges them.
+    const filter = document.getElementById("ref-filter") as HTMLInputElement | null;
+    const refTable = document.getElementById("ref-tbl");
+    const refRows = Array.from(document.querySelectorAll<HTMLTableRowElement>("#ref-tbl tbody tr"));
+    const empty = document.getElementById("ref-none");
+
+    function syncAddButtons() {
+      for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-add]")) {
+        const m = all[Number(btn.dataset.add)];
+        if (!m) continue;
+        const on = selected.has(keyOf(m));
+        btn.textContent = on ? "Added" : "Compare";
+        btn.classList.toggle("on", on);
+      }
+    }
+
+    refTable?.addEventListener("click", (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-add]");
+      if (!btn) return;
+      const m = all[Number(btn.dataset.add)];
+      if (!m) return;
+      const k = keyOf(m);
+      // Second click takes it off again, so the button is never a trap.
+      if (selected.has(k)) selected.delete(k);
+      else selected.set(k, m);
+      render();
+      syncAddButtons();
+    });
+    syncAddButtons();
+
+    filter?.addEventListener("input", () => {
+      const q = filter.value.trim().toLowerCase();
+      let shown = 0;
+      for (const row of refRows) {
+        const hit = q === "" || (row.dataset.k ?? "").includes(q);
+        row.hidden = !hit;
+        if (hit) shown += 1;
+      }
+      if (empty) empty.hidden = shown > 0;
+    });
+  </script>
+</Base>

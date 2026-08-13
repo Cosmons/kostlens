@@ -1,0 +1,166 @@
+---
+import "../styles/landing.css";
+
+interface Props {
+  title: string;
+  description: string;
+  /** Absolute-from-root path of the social card. Defaults to the site card. */
+  image?: string;
+  /** Keep the page out of search results. Only the 404 uses this. */
+  noindex?: boolean;
+}
+const { title, description, image = "/og.png", noindex = false } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImage = new URL(image, Astro.site);
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    {/* Without this, saving the site to a phone's home screen crops the PAGE into a
+        square, and what shows up is a fragment of text. 180px is the size Apple asks
+        for and the one Android accepts too. */}
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content="KostLens" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={title} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:image:alt" content={title} />
+    <meta name="theme-color" content="#0d0d0d" />
+  </head>
+  <body>
+    <nav class="nav">
+      <div class="wrap">
+        <a class="brand" href="/"><img class="brand-logo" src="/wordmark.png" alt="KostLens" width="561" height="128" /></a>
+        <div class="nav-links">
+          <a href="/#features">Features</a>
+          <a href="/pricing/">Pricing</a>
+          <a href="/docs/">Docs</a>
+          <a href="/tools/llm-cost-calculator/">Cost Calculator</a>
+        </div>
+        <div class="nav-cta">
+          <a class="btn ghost" href="https://app.kostlens.com/login">Sign in</a>
+          <a class="btn primary" href="https://app.kostlens.com/login?mode=signup">Start free</a>
+        </div>
+      </div>
+    </nav>
+
+    <slot />
+
+    <footer>
+      <div class="wrap">
+        <div class="foot-grid">
+          <div class="foot-brand">
+            <a class="brand" href="/"><img class="brand-logo" src="/wordmark.png" alt="KostLens" width="561" height="128" /></a>
+            <p>
+              The financial layer for your AI usage. Cost per customer, per feature and per model,
+              for every provider you use.
+            </p>
+            <p>Your prompts and API keys never touch our servers.</p>
+          </div>
+          <div class="foot-col">
+            <h4>Product</h4>
+            <ul>
+              <li><a href="/#features">Features</a></li>
+              <li><a href="/pricing/">Pricing</a></li>
+              <li><a href="/tools/llm-cost-calculator/">LLM Cost Calculator</a></li>
+              {/* In the footer and not the nav, on purpose. It is hundreds of
+                  pages of reference: worth crawling from every page, not worth
+                  a slot in a five-item menu that has to sell the product.
+                  The count used to be written here and went stale the day the
+                  filter tightened, which is the reason it is not written here
+                  any more. */}
+              <li><a href="/models/">Model pricing</a></li>
+              <li><a href="https://app.kostlens.com/login">Sign in</a></li>
+            </ul>
+          </div>
+          <div class="foot-col">
+            <h4>Resources</h4>
+            <ul>
+              <li><a href="/docs/">Documentation</a></li>
+              <li><a href="/guides/llm-cost-per-customer/">LLM cost per customer</a></li>
+              <li><a href="https://github.com/kostlens/sdks" rel="noopener">Open-source SDKs</a></li>
+              <li><a href="/contact/">Contact</a></li>
+            </ul>
+          </div>
+          <div class="foot-col">
+            <h4>Legal</h4>
+            <ul>
+              <li><a href="/terms/">Terms of Service</a></li>
+              <li><a href="/privacy/">Privacy Policy</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="foot-bottom">
+          <span>© {year} KostLens</span>
+          <span class="spacer"></span>
+          <a href="mailto:support@kostlens.com">support@kostlens.com</a>
+        </div>
+      </div>
+    </footer>
+
+    {/* Lives in the LAYOUT, not in a page: the nav is the same element on every
+        page here, and a header that behaves one way on the home page and another
+        on the pricing page reads as a bug. */}
+    <script>
+      const nav = document.querySelector(".nav");
+      if (nav) {
+        // `passive` because this listener never calls preventDefault, and saying
+        // so lets the browser scroll without waiting to find out.
+        const sync = () => nav.classList.toggle("scrolled", window.scrollY > 12);
+        addEventListener("scroll", sync, { passive: true });
+        // Browsers restore the scroll position on a back navigation or a reload
+        // without firing a scroll event, so the state has to be set once up
+        // front or the line is missing halfway down the page.
+        sync();
+      }
+    </script>
+
+    {/* Hand the visit's source over to the app, which is a different origin and
+        cannot see this one's storage. Without it every free channel is
+        unmeasurable: the account arrives and the admin screen says "direct",
+        whether the person came from a Reddit post, the docs or a search. */}
+    <script>
+      import { APP_HOST, SOURCE_KEY, SOURCE_MAX, SOURCE_PARAM, withSource } from "../source";
+
+      const given = new URLSearchParams(location.search).get(SOURCE_PARAM);
+      let from = given;
+      try {
+        // Kept for the tab so it survives a walk from the guide to the pricing
+        // page and back, which is what somebody who is actually considering it
+        // does. Private browsing can refuse storage, and losing the source is
+        // not worth an error: the parameter on this page still works.
+        if (given) sessionStorage.setItem(SOURCE_KEY, given.slice(0, SOURCE_MAX));
+        from = sessionStorage.getItem(SOURCE_KEY);
+      } catch {
+        from = given;
+      }
+
+      if (from) {
+        // Matched on the HOST and not on the text of the href, so a link
+        // written with a different path or protocol is still caught.
+        for (const a of document.querySelectorAll("a")) {
+          if (a.hostname === APP_HOST) a.href = withSource(a.href, from);
+        }
+      }
+    </script>
+  </body>
+</html>

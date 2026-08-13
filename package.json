@@ -1,0 +1,23 @@
+{
+  "name": "kostlens",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "yarn workspaces foreach -A run typecheck",
+    "lint": "yarn workspaces foreach -A run lint",
+    "test": "yarn workspaces foreach -A run test"
+  },
+  "packageManager": "yarn@4.17.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "resolutions": {
+    "sharp": "^0.35.0"
+  }
+}

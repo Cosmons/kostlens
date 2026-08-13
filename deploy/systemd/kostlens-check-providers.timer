@@ -1,0 +1,17 @@
+[Unit]
+Description=Weekly KostLens provider API check
+
+[Timer]
+# Monday morning, and weekly rather than daily on purpose. Four rejected
+# authentications a week is noise to any vendor; the same four every day, from
+# one address, is the shape of a credential-stuffing probe. Vendors do not
+# change endpoints faster than weekly either, so the extra checks would buy
+# nothing.
+#
+# Monday because that is when there is a whole week ahead to fix whatever it
+# finds, rather than a Friday evening.
+OnCalendar=Mon *-*-* 09:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

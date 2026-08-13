@@ -1,0 +1,14 @@
+[Unit]
+# Template service: sends the failure email for ANY unit that declares
+# OnFailure=kostlens-notify@%n.service. %i is the name of the unit that failed.
+#
+# It is the hook that closes the "if a service stops, does anyone find out?"
+# question.
+Description=KostLens - emails that %i failed
+# It does not warn about its own failure: without this, an error here would
+# trigger itself in a loop.
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/opt/kostlens/app/deploy/notify-failure.sh %i

@@ -1,0 +1,1 @@
+ALTER TABLE "imported_usage_daily" ADD COLUMN "billed_usd" numeric(16, 8);

@@ -1,0 +1,178 @@
+---
+import Base from "../../layouts/Base.astro";
+import { loadCatalog } from "../../prices";
+import {
+  modelPages,
+  rate,
+  spreadPct,
+  tokens,
+  withCacheWrite as cacheWriteRows,
+  withLongBand as longBandRows,
+  withReasoning as reasoningRows,
+  type ModelPage,
+} from "../../models";
+
+/**
+ * One page per model, from the catalog the product already syncs daily.
+ *
+ * WHAT MAKES IT WORTH A PAGE, and the reason the filter in models.ts is strict:
+ * every LLM price table on the internet has input and output. This one also has
+ * the cache WRITE rate, the one-hour cache entry, a separate reasoning rate and
+ * the long-context band with its threshold, plus the same model priced across
+ * every gateway that resells it. Those are the numbers that decide the bill of
+ * anyone reusing context, and almost nobody publishes them.
+ *
+ * Generated, never written: a page here can only ever say what the catalog says,
+ * and the catalog is what the product bills from. There is no second copy of the
+ * numbers to drift.
+ */
+export async function getStaticPaths() {
+  const catalog = await loadCatalog();
+  return modelPages(catalog.models).map((page) => ({
+    params: { slug: page.slug },
+    props: { page, generatedAt: catalog.generatedAt },
+  }));
+}
+
+interface Props {
+  page: ModelPage;
+  generatedAt: string;
+}
+const { page, generatedAt } = Astro.props;
+
+const cheapest = page.rows[0]!;
+const dearest = page.rows[page.rows.length - 1]!;
+const providers = [...new Set(page.rows.map((r) => r.provider))];
+
+// Imported, never re-derived here. These same four calls decide in models.ts
+// whether the page is generated at all, and having the conditions in two files
+// is how 435 pages came to exist with nothing on them but the table.
+const withCacheWrite = cacheWriteRows(page.rows);
+const withLongBand = longBandRows(page.rows);
+const withReasoning = reasoningRows(page.rows);
+const spread = spreadPct(page.rows);
+
+const description =
+  `${page.name} pricing per million tokens` +
+  (providers.length > 1 ? ` across ${providers.length} providers` : ` on ${cheapest.provider}`) +
+  `: input ${rate(cheapest.input)}, output ${rate(cheapest.output)}` +
+  (withCacheWrite.length > 0 ? ", plus the cache write rate most tables leave out" : "") +
+  `. Synced daily.`;
+---
+
+<Base title={`${page.name} pricing · KostLens`} description={description}>
+  <main class="wrap prose">
+    <p class="sub"><a href="/models/">All models</a></p>
+    <h1>{page.name} pricing</h1>
+    <p class="sub">
+      Per million tokens, in US dollars. Synced from the public price feeds on {generatedAt},
+      and these are the same numbers KostLens bills from.
+    </p>
+
+    <h2>What it costs</h2>
+    <div class="tbl-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Provider</th>
+            <th class="num">Input</th>
+            <th class="num">Output</th>
+            <th class="num">Cached input</th>
+            <th class="num">Cache write</th>
+            <th class="num">Cache write, 1h</th>
+          </tr>
+        </thead>
+        <tbody>
+          {page.rows.map((r) => (
+            <tr>
+              <td>{r.provider}</td>
+              <td class="num">{rate(r.input)}</td>
+              <td class="num">{rate(r.output)}</td>
+              <td class="num">{r.cached != null ? rate(r.cached) : "-"}</td>
+              <td class="num">{r.cacheWrite != null ? rate(r.cacheWrite) : "-"}</td>
+              <td class="num">{r.cacheWrite1h != null ? rate(r.cacheWrite1h) : "-"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="sub">A dash means the provider does not publish that rate, not that it is free.</p>
+
+    {spread > 0 && (
+      <>
+        <h2>The same model is not the same price</h2>
+        <p>
+          {page.name} is sold by {providers.length} providers here, and the dearest charges{" "}
+          <b>{spread}% more per input token</b> than the cheapest: {rate(dearest.input)} on{" "}
+          {dearest.provider} against {rate(cheapest.input)} on {cheapest.provider}. That gap is
+          real money on a workload of any size, and it is invisible in a provider console,
+          which only ever shows you its own bill.
+        </p>
+      </>
+    )}
+
+    {withCacheWrite.length > 0 && (
+      <>
+        <h2>The rate most price tables leave out</h2>
+        <p>
+          Reading from the prompt cache is cheap, and everybody publishes that number. WRITING
+          to it is a separate, disjoint set of tokens billed <b>above</b> the input rate, and
+          almost nobody publishes it. On {withCacheWrite[0]!.provider}, {page.name} charges{" "}
+          {rate(withCacheWrite[0]!.input)} for fresh input and{" "}
+          {/* One expression, not an element followed by a conditional: a
+              newline between them renders as a space, which put a gap before
+              the comma. */}
+          <b set:html={`${rate(withCacheWrite[0]!.cacheWrite!)} to write into the cache`} />{withCacheWrite[0]!.cacheWrite1h != null ? `, or ${rate(withCacheWrite[0]!.cacheWrite1h!)} for an entry that lives an hour.` : "."}
+        </p>
+        <p>
+          It matters because a cost tool that folds cache writes into plain input understates
+          the bill of every heavy cache user, and the people who reuse context are exactly the
+          ones caching the most. KostLens counts them apart.
+        </p>
+      </>
+    )}
+
+    {withLongBand.length > 0 && (
+      <>
+        <h2>Long prompts reprice the whole call</h2>
+        <p>
+          Past <b>{tokens(withLongBand[0]!.longThreshold!)} tokens</b> of input,{" "}
+          {withLongBand[0]!.provider} bills {page.name} at a different rate:{" "}
+          {withLongBand[0]!.longInput != null && (
+            <>{rate(withLongBand[0]!.longInput!)} input</>
+          )}
+          {withLongBand[0]!.longOutput != null && (
+            <> and {rate(withLongBand[0]!.longOutput!)} output</>
+          )}
+          . Not the tokens past the threshold: the whole call. A long-context workload that
+          crosses it on some requests and not others has two prices, and averaging them is how
+          a forecast goes wrong.
+        </p>
+      </>
+    )}
+
+    {withReasoning.length > 0 && (
+      <>
+        <h2>Thinking is billed at its own rate</h2>
+        <p>
+          {page.name} charges{" "}
+          {rate(withReasoning[0]!.reasoning!)} per million reasoning
+          tokens, which is not the same as its output rate. Counting them together is the
+          difference between a forecast and a guess on anything using extended thinking.
+        </p>
+      </>
+    )}
+
+    <h2>Know what this costs you, per customer</h2>
+    <p>
+      These are list prices. What they turn into on your bill depends on your token mix, and
+      which of your customers is generating it. KostLens wraps your existing client in three
+      lines, reads the usage the provider already returns, and gives you cost per customer and
+      per feature. Your prompts and API keys never touch our servers.
+    </p>
+    <p>
+      <a class="btn" href="https://app.kostlens.com">Start free</a>{" "}
+      <a href="/tools/llm-cost-calculator/">Price your own volume</a>
+    </p>
+  </main>
+</Base>

@@ -1,0 +1,57 @@
+{
+  "name": "@kostlens/ci",
+  "version": "0.1.0",
+  "description": "Fail your pipeline when AI spend crosses a ceiling: kostlens-ci --max-usd 5. Compares the last N hours against the previous window.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "kostlens-ci": "./dist/bin.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kostlens/sdks.git",
+    "directory": "typescript-ci"
+  },
+  "homepage": "https://kostlens.com",
+  "keywords": [
+    "ci",
+    "llm",
+    "ai-cost",
+    "budget",
+    "github-actions"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "yarn build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.0.17"
+  },
+  "bugs": {
+    "url": "https://github.com/kostlens/sdks/issues"
+  }
+}

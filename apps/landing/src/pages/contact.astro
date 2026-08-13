@@ -1,0 +1,68 @@
+---
+import Base from "../layouts/Base.astro";
+
+const siteUrl = "https://kostlens.com";
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${siteUrl}/` },
+      { "@type": "ListItem", position: 2, name: "Contact", item: `${siteUrl}/contact/` },
+    ],
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "ContactPage",
+    name: "Contact KostLens",
+    url: `${siteUrl}/contact/`,
+  },
+];
+const jsonLdHtml = JSON.stringify(jsonLd).replace(/</g, "\\u003c");
+---
+
+<Base
+  title="Contact · KostLens"
+  description="Talk to the KostLens team: product questions, setup help, billing, privacy and data requests."
+>
+  <div class="page-head">
+    <div class="wrap">
+      <h1>Talk to a human</h1>
+      <p>
+        No chatbots, no ticket deflection. Email us and a person answers, usually within one
+        business day.
+      </p>
+    </div>
+  </div>
+
+  <div class="prose">
+    <div class="wrap">
+      <div class="contact-cards">
+        <div class="contact-card">
+          <h2>Support</h2>
+          <p>
+            Setup help, SDK questions, billing, bug reports, or a model missing from the price
+            catalog. If something looks wrong in your dashboard, this is the address.
+          </p>
+          <a class="mail" href="mailto:support@kostlens.com">support@kostlens.com</a>
+        </div>
+        <div class="contact-card">
+          <h2>Privacy &amp; data</h2>
+          <p>
+            LGPD and GDPR requests: access, export, correction or deletion of your data. We answer
+            within 15 days, as the privacy policy promises.
+          </p>
+          <a class="mail" href="mailto:privacy@kostlens.com">privacy@kostlens.com</a>
+        </div>
+      </div>
+
+      <div class="note">
+        In a hurry? The <a href="/docs/">documentation</a> covers setup end to end, and the
+        <a href="/tools/llm-cost-calculator/">cost calculator</a> answers most pricing questions
+        without waiting for us.
+      </div>
+    </div>
+  </div>
+
+  <script type="application/ld+json" set:html={jsonLdHtml} />
+</Base>

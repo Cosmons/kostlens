@@ -1,0 +1,164 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base
+  title="Privacy Policy · KostLens"
+  description="What KostLens collects, why, and the rights you have over your data."
+>
+  <main class="legal">
+    <h1>Privacy Policy</h1>
+    <p class="updated">Last updated: July 18, 2026</p>
+
+    <p>
+      KostLens ("we", "us") is an AI cost observability service operated from Brazil.
+      This policy explains what we collect, why, where it lives, and the rights you
+      have over it. The short version: we collect what the product needs to work,
+      we don't run ads, and we never sell data.
+    </p>
+
+    <h2>1. What we collect</h2>
+    <ul>
+      <li>
+        <strong>Account data:</strong> name, email, and a password (stored only as a
+        salted hash; we cannot read it). Organization and project names you create.
+      </li>
+      <li>
+        <strong>Usage events:</strong> when you install the SDK or send events to our
+        API, we receive metadata about your AI calls: provider, model, token counts,
+        computed cost, latency, status, and the tags you choose to attach (such as
+        <code>feature</code> or <code>endUserId</code>). We never receive prompts or
+        completions. The SDK does not capture message content, only counts.
+      </li>
+      <li>
+        <strong>Provider admin keys:</strong> if you connect a provider account for
+        usage import, the key is encrypted at rest (AES-256-GCM), is never displayed
+        again, and is used only to read usage reports.
+      </li>
+      <li>
+        <strong>Billing data:</strong> payments are handled by a specialist payment
+        processor. Card details go straight to them and never reach our servers; we
+        keep only subscription status and invoice metadata.
+      </li>
+      <li>
+        <strong>Cookies:</strong> a session cookie to keep you signed in. See
+        <a href="#cookies">cookies</a> below.
+      </li>
+    </ul>
+
+    <h2 id="cookies">Cookies</h2>
+    <p>
+      KostLens sets exactly one cookie, and only after you sign in: the session
+      cookie that keeps you signed in. It is <code>HttpOnly</code>, <code>Secure</code>
+      and <code>SameSite</code>-restricted, so it cannot be read by scripts or sent
+      from another site.
+    </p>
+    {/*
+      READ THIS before pasting any tracking tag into the project.
+
+      This paragraph is not marketing copy, it is what holds up the site having no
+      cookie banner. The GDPR and LGPD exemption applies to a "strictly necessary"
+      cookie; it falls away the instant a Google Ads pixel, a Meta Pixel or Google
+      Analytics exists on ANY page, including the dashboard.
+
+      So the order is: change this text and put the consent banner up FIRST, tag after.
+      The reverse leaves the site promising in writing the opposite of what it does,
+      which is the kind of thing a complaint to a data-protection authority wins without
+      argument.
+
+      To find out how many visits the site gets without installing anything and without
+      breaking this promise: Cloudflare's dashboard already shows it, because it proxies
+      every host.
+    */}
+    <p>
+      There is no advertising cookie, no cross-site tracking, no analytics script and
+      no third-party pixel, on this site or in the dashboard. That is also why you see
+      no cookie banner here: under the GDPR and the LGPD, a cookie strictly necessary
+      to deliver a service you asked for does not require consent, and we do not set
+      any other kind. Signing out deletes it; so does clearing your browser data.
+    </p>
+
+    <h2>2. End-user identifiers you send us</h2>
+    <p>
+      Tags like <code>endUserId</code> exist so you can see cost per customer. You are the
+      controller of that data and we process it on your behalf. Send pseudonymous
+      identifiers (an ID, not an email address) whenever possible, and do not put
+      personal or sensitive information in tag values.
+    </p>
+
+    <h2>3. What we use data for</h2>
+    <p>
+      To provide the service (dashboards, alerts, budgets, projections), to secure it
+      (rate limiting, abuse prevention), to bill paid plans, and to answer support
+      requests. That's the whole list. We do not sell data, share it with advertisers,
+      or use your usage data to train AI models. Under the GDPR, our legal bases are
+      performance of contract (running the service you signed up for) and legitimate
+      interest (keeping it secure).
+    </p>
+
+    <h2>4. Where data lives, and our subprocessors</h2>
+    <p>
+      Application servers and the database are hosted in the United States. We use a
+      small number of subprocessors, each receiving only what it needs to perform its
+      function:
+    </p>
+    <ul>
+      <li>A cloud infrastructure provider (US): application hosting and database.</li>
+      <li>A network provider: DNS and email routing.</li>
+      <li>A transactional email service: password resets and alert delivery.</li>
+      <li>A payment processor: billing for paid plans. Card details go directly to
+        them and never touch our servers.</li>
+    </ul>
+    <p>
+      If you are based outside the United States, using KostLens involves an
+      international transfer of the data described above. Because we never receive
+      prompts or completions, what crosses a border is usage metadata: counts, model
+      names and the tags you chose to send.
+    </p>
+    <p>
+      The full, named list is available to customers on request. If it changes, this
+      page is updated before any new subprocessor receives data. Business customers
+      who need a Data Processing Addendum can request one at
+      <a href="mailto:privacy@kostlens.com">privacy@kostlens.com</a>.
+    </p>
+
+    <h2>5. Retention</h2>
+    <p>
+      Raw usage events are kept for the retention window of your plan; aggregated
+      daily statistics are kept for as long as your account exists. Encrypted database
+      backups are kept for 7 days on the server and up to 90 days in encrypted offsite
+      storage, then age out automatically.
+    </p>
+
+    <h2>6. Deletion and your rights</h2>
+    <p>
+      Under the LGPD (Brazil) and GDPR (EU) you can access, correct, export, or delete
+      your data. Deleting your account removes your data from the live database
+      immediately, and from backups as they rotate: within 7 days on the server and
+      within 90 days offsite. Backups cannot be edited in place, which is what makes
+      them useful after an attack, so rotation is how deleted data leaves them.
+      One exception, and it is a legal one: if you ever paid us, the payment processor
+      keeps the invoice records (your name, billing email and what was charged)
+      because tax law requires a merchant to retain them, in Brazil for five years.
+      Deleting your account cancels the subscription immediately so nothing further is
+      charged, and everything else goes; the invoices that already exist stay with the
+      processor for as long as the law says.
+      To exercise any of these rights, email
+      <a href="mailto:privacy@kostlens.com">privacy@kostlens.com</a>. We answer
+      within 15 days.
+    </p>
+
+    <h2>7. Changes</h2>
+    <p>
+      If this policy changes in a way that matters, we'll email account holders before
+      the change takes effect. The "last updated" date above always reflects the
+      current version.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      Privacy: <a href="mailto:privacy@kostlens.com">privacy@kostlens.com</a> ·
+      Everything else: <a href="mailto:support@kostlens.com">support@kostlens.com</a>
+    </p>
+  </main>
+</Base>

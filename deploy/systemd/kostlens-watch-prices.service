@@ -1,0 +1,17 @@
+[Unit]
+Description=KostLens - checks the price sources for changes (LiteLLM/OpenRouter)
+After=network.target postgresql.service
+OnFailure=kostlens-notify@%n.service
+
+[Service]
+Type=oneshot
+User=kostlens
+WorkingDirectory=/opt/kostlens/app
+EnvironmentFile=/etc/kostlens/jobs.env
+ExecStart=/usr/bin/yarn workspace @kostlens/jobs watch-prices
+# The dashboard reads the database and is already up to date; the landing is
+# static and has to be republished, otherwise the public page freezes at the
+# last manual deploy.
+# The `-` prefix: failing to republish the site must not mark the price sync
+# (which already wrote to the database) as a failure.
+ExecStartPost=-/opt/kostlens/app/deploy/refresh-catalog.sh

@@ -1,0 +1,229 @@
+---
+import Base from "../../layouts/Base.astro";
+import { loadCatalog } from "../../prices";
+
+/**
+ * The page for somebody who ALREADY HAS the problem.
+ *
+ * The model pages answer "what does model X cost", which is a price comparison.
+ * This one answers "how do I find out which of my customers is costing me
+ * money", which is the question somebody types when they are looking for a
+ * tool. Five companies publish an article for that query, so it has commercial
+ * intent; nothing here answered it.
+ *
+ * Every number below is COUNTED FROM THE CATALOG at build time, never typed.
+ * A guide that hand-writes "222 models publish a cache write rate" is a list
+ * beside its own source, and this repository has been bitten by that shape
+ * three times in one week: the sitemap, the long-context thresholds, and the
+ * unread price fields.
+ */
+const catalog = await loadCatalog();
+const rows = catalog.models;
+const count = (f: keyof (typeof rows)[number]) =>
+  rows.filter((r) => r[f] !== null && r[f] !== undefined).length;
+
+const providers = new Set(rows.map((r) => r.provider)).size;
+const modelNames = new Set(rows.map((r) => r.model)).size;
+const cacheWrite = count("cacheWrite");
+const cacheWrite1h = count("cacheWrite1h");
+const reasoning = count("reasoning");
+const longBand = count("longThreshold");
+
+const title = "How to track LLM cost per customer";
+const description =
+  "Provider consoles bill by organisation, key and model. Attributing that spend to your own " +
+  "customers and features takes a tag on the call, and then the part nobody warns you about: " +
+  "the token counts are not the bill.";
+---
+
+<Base title={`${title} · KostLens`} description={description}>
+  <main class="wrap prose">
+    <h1>{title}</h1>
+    <p class="sub">
+      {/* "en-US" explicitly, like every other formatted number on this site.
+          Without it the separator comes from the locale of whatever machine ran
+          the build, so the same page reads 1,944 here and 1.944 there, on an
+          English site, decided by an environment variable nobody set on
+          purpose. */}
+      Written from a price catalog of {modelNames.toLocaleString("en-US")} models across {providers} providers,
+      synced on {catalog.generatedAt}. Every figure below is counted from it at build time.
+    </p>
+    {/* The fallback catalog is a handful of curated models, so every count on
+        this page would be wrong and none of them would look wrong. It cannot
+        reach production, because both deploy scripts refuse a dump under 100
+        models, so this line only ever appears on a machine building without a
+        database. Saying so beats a page that quietly cites eighteen models as
+        if it were the whole market. */}
+    {!catalog.full && (
+      <p class="sub">
+        <b>Built without a live catalog</b>, so the counts on this page come from the small
+        built-in list rather than the full feed.
+      </p>
+    )}
+
+    <p>
+      Your provider knows what your organisation spent. It does not know who your customers are,
+      so it cannot tell you which of them is worth serving. That gap is the whole problem: the
+      console bills by organisation, key and model, which are the dimensions of THEIR system,
+      and the question you have is about yours.
+    </p>
+
+    <h2>The four ways people do it</h2>
+    <div class="tbl-scroll">
+      <table class="calc-tbl">
+        <thead>
+          <tr><th>Approach</th><th>What it actually costs you</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>An API key per customer</td>
+            <td>
+              Works to about a dozen and then stops. Rate limits and quotas are per key, rotating
+              one means touching production, and the provider side of it does not scale either:
+              AWS documents Bedrock application inference profiles as a way to tag spend, and its
+              own guidance is to tag by team or cost centre rather than by end user, because a
+              profile is specific to one model. Five hundred customers across three models is
+              1,500 profiles.
+            </td>
+          </tr>
+          <tr>
+            <td>Log the usage yourself</td>
+            <td>
+              The provider already returns a usage object on every call, so capturing it is an
+              afternoon. The cost arrives later: you now own a price table for every model you
+              touch, and prices move. The rest of this page is what that table has to know.
+            </td>
+          </tr>
+          <tr>
+            <td>A gateway or proxy</td>
+            <td>
+              LiteLLM, Portkey and others do this well and give you routing and fallbacks along
+              with the numbers. The trade-off is a hop: every prompt passes through something you
+              run, secure and keep up, and it sits in the path of your latency and your uptime.
+            </td>
+          </tr>
+          <tr>
+            <td>An SDK that tags the call</td>
+            <td>
+              Reads the usage the provider already returned and sends counts, so nothing sits in
+              the request path. What it costs is remembering the tag, which is a real cost: an
+              untagged call is invisible to the ranking, and the section on unattributed spend
+              below is what that does to your numbers.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Tag the customer, and tag the feature too</h2>
+    <p>
+      Cost per customer answers "is this account worth serving". Cost per feature answers "is this
+      thing we built worth keeping". They are different questions and you want both, so put both
+      on the call from the start: a customer id you already have internally, and the name of the
+      feature that made the call. Use an internal id rather than a name or an email. Nothing about
+      attributing cost requires knowing who your customers are.
+    </p>
+
+    <h2>The part nobody warns you about: token counts are not the bill</h2>
+    <p>
+      This is where a home-grown tracker goes quietly wrong. Multiplying input and output tokens by
+      two published rates is right for a plain call and wrong for most of the interesting ones,
+      always in the direction that understates the bill.
+    </p>
+
+    <h3>Writing to the cache costs MORE than input, not less</h3>
+    <p>
+      Prompt caching is sold as a discount, and reading from the cache is one. Writing into it is a
+      separate, disjoint set of tokens billed <b>above</b> the ordinary input rate, and it is the
+      number most price tables leave out. In this catalog <b>{cacheWrite} models publish a cache
+      write rate</b> and <b>{cacheWrite1h} publish a second, dearer one</b> for an entry asked to
+      live an hour. Fold either into plain input and every heavy cache user is understated, which
+      is exactly the workload that caches the most.
+    </p>
+
+    <h3>Thinking can have its own rate</h3>
+    <p>
+      Reasoning tokens are already inside the billed output count, so counting them again is
+      double counting. The trap is the opposite one: <b>{reasoning} models in this catalog price
+      reasoning apart from ordinary output</b>. Most that publish it publish their own output rate,
+      which changes nothing, and the handful that differ change a lot in both directions.
+    </p>
+
+    <h3>A long prompt reprices the whole call</h3>
+    <p>
+      <b>{longBand} models here carry a long-context band</b>: past a threshold of input tokens the
+      call is billed at a different rate. Not the tokens past the threshold, the whole call. A
+      workload that crosses it on some requests and not others has two prices, and the thresholds
+      are not the same from one model to the next, so a constant in your code is a bug waiting for
+      the next model.
+    </p>
+
+    <h3>The tier multiplies whatever you calculated</h3>
+    <p>
+      Batch, flex and priority are not different models, they are different prices for the same
+      one. Batch roughly halves the figure and priority more than doubles it, so a tracker that
+      ignores how the call was billed can be out by 2x with every token count correct.
+    </p>
+
+    <h3>Audio is billed at its own rate</h3>
+    <p>
+      Where a model accepts speech, the audio tokens are usually billed several times the text
+      rate, and they arrive in the same usage object folded in with everything else unless you
+      split them out. On a voice workload those are the tokens carrying the bill. KostLens counts
+      them at the text rate today and <a href="/docs/#what-we-receive">says so in the docs</a>,
+      which is the honest version until it is true.
+    </p>
+
+    <h2>The spend with no customer on it</h2>
+    <p>
+      Once tagging works, the ranking is still short, and the reason is that only calls carrying a
+      customer id can appear in it. Nightly jobs, retries, evaluation runs and backfills are real
+      spend that nobody triggered by hand, and they land in a bucket with no customer attached.
+    </p>
+    <p>
+      That gap is not evenly spread. Background work is usually driven by particular accounts, so
+      leaving it out silently makes the expensive customers read as cheap, which is the exact
+      question the screen exists to answer. Whatever you build, put the unattributed total on the
+      screen next to the ranking. A ranking that quietly adds up to less than the truth, with
+      nothing saying by how much, has somebody dividing by the wrong number and not knowing.
+    </p>
+
+    <h2>Comparing models: tokens are not comparable</h2>
+    <p>
+      "It would have cost X on the cheaper model" is the calculation everybody wants, and it is
+      wrong by default. Different tokenizers cut the same text into different numbers of tokens,
+      so replaying your token counts against another model's rates understates or overstates the
+      answer before the rates are even applied. Rescale the input by the ratio between the two
+      tokenizers first. Output is safe, because its size comes from the reply rather than from how
+      the prompt was cut.
+    </p>
+
+    <h2>Check your number against the provider's</h2>
+    <p>
+      Whatever you build, the first thing a buyer asks is whether your total matches what they
+      were billed. Provider usage endpoints lag, aggregate and round differently from billing, so
+      the honest answer is usually close but not equal, and a gap that nobody explains destroys
+      trust in every other number on the screen.
+    </p>
+    <p>
+      Show the delta yourself, with the time you last checked it. And know what it can and cannot
+      see: a negotiated rate is a rate, so it belongs in your price table, while a credit is a lump
+      sum taken off the invoice and can never open a gap between two columns priced from the same
+      catalog. Naming causes that are structurally impossible sends people digging in the one
+      place the answer cannot be.
+    </p>
+
+    <h2>If you would rather not build it</h2>
+    <p>
+      KostLens is the version of this we run. A three line wrapper around your existing client,
+      a tag on the call, and cost per customer, per feature and per model across every provider
+      you use, priced from the catalog above. It reads the usage numbers the provider already
+      returns and sends counts, so it is not a proxy and your prompts and API keys never touch our
+      servers.
+    </p>
+    <p>
+      <a class="btn" href="https://app.kostlens.com/login?mode=signup">Start free</a>{" "}
+      <a href="/docs/">Read the docs</a> · <a href="/models/">Browse the price catalog</a>
+    </p>
+  </main>
+</Base>

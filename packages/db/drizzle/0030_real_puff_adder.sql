@@ -1,0 +1,1 @@
+CREATE INDEX "imported_usage_project_day_idx" ON "imported_usage_daily" USING btree ("project_id","day");

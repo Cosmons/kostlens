@@ -1,0 +1,27 @@
+{
+  "name": "@kostlens/jobs",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "run-once": "tsx src/run.ts",
+    "watch-prices": "tsx src/watch-prices.ts",
+    "rebuild-rollups": "tsx src/rebuild-rollups.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kostlens/connectors": "workspace:*",
+    "@kostlens/db": "workspace:*",
+    "@kostlens/shared": "workspace:*",
+    "dotenv": "^17.4.2",
+    "drizzle-orm": "^0.44.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.0.17"
+  }
+}
