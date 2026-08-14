@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
@@ -17,6 +17,32 @@ import { projectUuid } from "./test-ids.js";
  * not look wrong, it looks alarming. The two ways it lies are both about the
  * CALENDAR, and both are tested here.
  */
+
+/**
+ * THE CLOCK IS FROZEN BECAUSE THESE FIXTURES SIT ON THE RETENTION FLOOR.
+ *
+ * The year-ago comparison only exists while the year-ago day is still inside
+ * the plan's window, and Scale keeps 395 days. That gives the fixtures below a
+ * real expiry date: the month has to be closed for all 31 days to count, so
+ * today has to be on or after 2026-08-01, and 2025-07-14 has to still be
+ * readable, so today has to be on or before 2026-08-13.
+ *
+ * Thirteen days. The suite was green on the 13th and red on the 14th, and the
+ * product had not changed: the floor moved past a row the test had written. A
+ * test that only passes during a window it never declares is not testing the
+ * calendar, it is reporting the date.
+ *
+ * Only Date is faked. The timers stay real because PGlite runs underneath and
+ * a fake setTimeout deadlocks it.
+ */
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-08-05T12:00:00Z"));
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+});
 
 let db: Db;
 let app: ReturnType<typeof createApp>;
