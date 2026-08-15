@@ -20,7 +20,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kostlens/sdks.git",
+    "url": "git+https://github.com/Cosmons/kostlens.git",
     "directory": "typescript-mcp"
   },
   "homepage": "https://kostlens.com",
@@ -50,6 +50,6 @@
     "vitest": "^4.0.17"
   },
   "bugs": {
-    "url": "https://github.com/kostlens/sdks/issues"
+    "url": "https://github.com/Cosmons/kostlens/issues"
   }
 }

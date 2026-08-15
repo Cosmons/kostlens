@@ -25,8 +25,8 @@ classifiers = [
 [project.urls]
 Homepage = "https://kostlens.com"
 Documentation = "https://kostlens.com/docs/"
-Source = "https://github.com/kostlens/sdks"
-Issues = "https://github.com/kostlens/sdks/issues"
+Source = "https://github.com/Cosmons/kostlens"
+Issues = "https://github.com/Cosmons/kostlens/issues"
 
 [dependency-groups]
 dev = ["pytest>=8"]

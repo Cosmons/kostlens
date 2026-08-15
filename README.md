@@ -14,7 +14,11 @@
 
 > **Archived.** The service is no longer running: the servers are shut down and the
 > domain may not be mine any more, so treat any kostlens.com link below as
-> historical rather than live. What this repository is for is the code and the
+> historical rather than live. The same goes for the Go import path: the module
+> shipped as `github.com/kostlens/sdks/go` and that address is not mine any more,
+> so read it as a record of what was published rather than somewhere to install
+> from. The source is in this repository, under `sdk-go/` and `sdk-python/`.
+> What this repository is for is the code and the
 > tests. The reasoning behind most of it is in the comments: where a decision was
 > hard, the file says what was measured and what was deliberately left unbuilt.
 
